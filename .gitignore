@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+.venv/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# ROS 2 / colcon
+install/
+log/
+
+# MuJoCo
+MUJOCO_LOG.TXT
+*.mjb
+
+# Training outputs
+models/
+logs/
+runs/
+tensorboard/
+
+# ML artifacts
+*.onnx
+*.pt
+*.pth
+*.zip
+
+# Evaluation outputs
+rl_amr_evaluation/results/
+rl_amr_evaluation/plots/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp
+tmp/
+temp/

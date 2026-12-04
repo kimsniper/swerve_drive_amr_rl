@@ -1,0 +1,299 @@
+# Copyright 2026 Mezael Docoy
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import argparse
+from pathlib import Path
+import sys
+
+from stable_baselines3 import PPO
+from stable_baselines3.common.callbacks import (
+    CheckpointCallback,
+)
+from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.vec_env import (
+    DummyVecEnv,
+    VecNormalize,
+)
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.append(str(PROJECT_ROOT))
+
+from rl_amr_sim.envs.obstacle_curriculum_amr_navigation_env import (
+    ObstacleCurriculumAMRNavigationEnv,
+)
+
+
+DEFAULT_TOTAL_TIMESTEPS = 1_000_000
+DEFAULT_CHECKPOINT_FREQUENCY = 100_000
+DEFAULT_SEED = 0
+
+
+def make_environment():
+    return Monitor(
+        ObstacleCurriculumAMRNavigationEnv()
+    )
+
+
+def create_vector_environment():
+    vector_environment = DummyVecEnv(
+        [
+            make_environment,
+        ]
+    )
+
+    return VecNormalize(
+        vector_environment,
+        norm_obs=True,
+        norm_reward=True,
+        clip_obs=10.0,
+        clip_reward=10.0,
+        gamma=0.99,
+    )
+
+
+def create_model(
+    vector_environment,
+    tensorboard_log,
+    seed,
+    device,
+):
+    return PPO(
+        policy="MlpPolicy",
+        env=vector_environment,
+        learning_rate=3e-4,
+        n_steps=2048,
+        batch_size=64,
+        n_epochs=10,
+        gamma=0.99,
+        gae_lambda=0.95,
+        clip_range=0.2,
+        ent_coef=0.0,
+        vf_coef=0.5,
+        max_grad_norm=0.5,
+        policy_kwargs={
+            "net_arch": [
+                256,
+                256,
+            ],
+        },
+        tensorboard_log=str(
+            tensorboard_log
+        ),
+        verbose=1,
+        seed=seed,
+        device=device,
+    )
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(
+        description=(
+            "Train a PPO local-navigation policy "
+            "for the swerve-drive AMR."
+        )
+    )
+
+    parser.add_argument(
+        "--total-timesteps",
+        type=int,
+        default=DEFAULT_TOTAL_TIMESTEPS,
+    )
+    parser.add_argument(
+        "--checkpoint-frequency",
+        type=int,
+        default=DEFAULT_CHECKPOINT_FREQUENCY,
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=DEFAULT_SEED,
+    )
+    parser.add_argument(
+        "--device",
+        default="auto",
+    )
+    parser.add_argument(
+        "--output-directory",
+        type=Path,
+        default=(
+            PROJECT_ROOT
+            / "models"
+            / "swerve_obstacle_curriculum_ppo"
+        ),
+    )
+    parser.add_argument(
+        "--log-directory",
+        type=Path,
+        default=(
+            PROJECT_ROOT
+            / "logs"
+            / "swerve_obstacle_curriculum_ppo"
+        ),
+    )
+
+    return parser.parse_args()
+
+
+def validate_arguments(arguments):
+    if arguments.total_timesteps <= 0:
+        raise ValueError(
+            "total_timesteps must be greater than zero"
+        )
+
+    if arguments.checkpoint_frequency <= 0:
+        raise ValueError(
+            "checkpoint_frequency must be greater than zero"
+        )
+
+
+def main():
+    arguments = parse_arguments()
+    validate_arguments(arguments)
+
+    output_directory = (
+        arguments.output_directory.resolve()
+    )
+    log_directory = (
+        arguments.log_directory.resolve()
+    )
+    checkpoint_directory = (
+        output_directory / "checkpoints"
+    )
+
+    output_directory.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+    log_directory.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+    checkpoint_directory.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    vector_environment = (
+        create_vector_environment()
+    )
+
+    try:
+        observation = vector_environment.reset()
+
+        if observation.shape != (1, 51):
+            raise RuntimeError(
+                "Unexpected vector observation shape: "
+                f"{observation.shape}"
+            )
+
+        action_shape = (
+            vector_environment.action_space.shape
+        )
+
+        if action_shape != (3,):
+            raise RuntimeError(
+                "Unexpected action shape: "
+                f"{action_shape}"
+            )
+
+        model = create_model(
+            vector_environment=vector_environment,
+            tensorboard_log=log_directory,
+            seed=arguments.seed,
+            device=arguments.device,
+        )
+
+        checkpoint_callback = CheckpointCallback(
+            save_freq=(
+                arguments.checkpoint_frequency
+            ),
+            save_path=str(
+                checkpoint_directory
+            ),
+            name_prefix=(
+                "swerve_obstacle_curriculum_ppo"
+            ),
+            save_replay_buffer=False,
+            save_vecnormalize=True,
+        )
+
+        print(
+            "Starting swerve obstacle curriculum "
+            "PPO training"
+        )
+        print(
+            f"total_timesteps="
+            f"{arguments.total_timesteps}"
+        )
+        print(
+            f"observation_shape="
+            f"{observation.shape}"
+        )
+        print(
+            f"action_shape={action_shape}"
+        )
+        print(
+            f"output_directory="
+            f"{output_directory}"
+        )
+        print(
+            f"log_directory={log_directory}"
+        )
+
+        model.learn(
+            total_timesteps=(
+                arguments.total_timesteps
+            ),
+            callback=checkpoint_callback,
+            tb_log_name="training",
+            reset_num_timesteps=True,
+        )
+
+        model_path = (
+            output_directory
+            / "swerve_obstacle_curriculum_ppo_final"
+        )
+        normalization_path = (
+            output_directory
+            / "swerve_obstacle_curriculum_ppo_vecnormalize.pkl"
+        )
+
+        model.save(
+            str(model_path)
+        )
+        vector_environment.save(
+            str(normalization_path)
+        )
+
+        print(
+            "Swerve obstacle curriculum "
+            "PPO training complete"
+        )
+        print(
+            f"model_path={model_path}.zip"
+        )
+        print(
+            "normalization_path="
+            f"{normalization_path}"
+        )
+
+    finally:
+        vector_environment.close()
+
+
+if __name__ == "__main__":
+    main()
