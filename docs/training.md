@@ -127,3 +127,18 @@ calls according to the worker count.
 The training manifest records `num_environments` and `start_method`.
 When `--resume-latest` is used, both values must match the existing run.
 Keep the same worker configuration when resuming a parallel run.
+
+## PPO hyperparameters
+
+The trainer exposes `--learning-rate`, `--n-steps`, `--batch-size`,
+`--n-epochs`, `--gamma`, `--gae-lambda`, `--clip-range`,
+`--ent-coef`, `--vf-coef`, `--max-grad-norm`, and
+`--policy-hidden-sizes`.
+
+Hidden layer sizes use comma-separated integers such as `256,256`.
+The product of `n_steps` and `num_environments` must be divisible by
+`batch_size`.
+
+The complete PPO configuration is stored in `training_manifest.json`.
+A `--resume-latest` command must use the same PPO configuration as the
+existing run.

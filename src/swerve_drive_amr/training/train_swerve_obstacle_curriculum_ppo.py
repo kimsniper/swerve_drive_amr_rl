@@ -48,6 +48,10 @@ from swerve_drive_amr.training.evaluation import (
 from swerve_drive_amr.training.promotion import (
     PerformanceCurriculumCallback,
 )
+from swerve_drive_amr.training.ppo_config import (
+    PPOConfiguration,
+    parse_hidden_sizes,
+)
 from swerve_drive_amr.training.vectorization import (
     callback_frequency,
     create_raw_vector_environment,
@@ -94,26 +98,19 @@ def create_model(
     tensorboard_log,
     seed,
     device,
+    configuration=None,
 ):
+    if configuration is None:
+        configuration = PPOConfiguration()
+
+    configuration.validate_rollout(
+        vector_environment.num_envs
+    )
+
     return PPO(
         policy="MlpPolicy",
         env=vector_environment,
-        learning_rate=3e-4,
-        n_steps=2048,
-        batch_size=64,
-        n_epochs=10,
-        gamma=0.99,
-        gae_lambda=0.95,
-        clip_range=0.2,
-        ent_coef=0.0,
-        vf_coef=0.5,
-        max_grad_norm=0.5,
-        policy_kwargs={
-            "net_arch": [
-                256,
-                256,
-            ],
-        },
+        **configuration.model_arguments(),
         tensorboard_log=(
             str(tensorboard_log)
             if tensorboard_log is not None
@@ -224,6 +221,64 @@ def parse_arguments():
         default="forkserver",
     )
     parser.add_argument(
+        "--learning-rate",
+        type=float,
+        default=3e-4,
+    )
+    parser.add_argument(
+        "--n-steps",
+        type=int,
+        default=2048,
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=64,
+    )
+    parser.add_argument(
+        "--n-epochs",
+        type=int,
+        default=10,
+    )
+    parser.add_argument(
+        "--gamma",
+        type=float,
+        default=0.99,
+    )
+    parser.add_argument(
+        "--gae-lambda",
+        type=float,
+        default=0.95,
+    )
+    parser.add_argument(
+        "--clip-range",
+        type=float,
+        default=0.2,
+    )
+    parser.add_argument(
+        "--ent-coef",
+        type=float,
+        default=0.0,
+    )
+    parser.add_argument(
+        "--vf-coef",
+        type=float,
+        default=0.5,
+    )
+    parser.add_argument(
+        "--max-grad-norm",
+        type=float,
+        default=0.5,
+    )
+    parser.add_argument(
+        "--policy-hidden-sizes",
+        type=parse_hidden_sizes,
+        default=(
+            256,
+            256,
+        ),
+    )
+    parser.add_argument(
         "--device",
         default="auto",
     )
@@ -307,6 +362,38 @@ def validate_arguments(arguments):
             "checkpoint_frequency must be greater than zero"
         )
     validate_num_environments(
+        arguments.num_environments
+    )
+
+    arguments.ppo_configuration = (
+        PPOConfiguration(
+            learning_rate=(
+                arguments.learning_rate
+            ),
+            n_steps=arguments.n_steps,
+            batch_size=(
+                arguments.batch_size
+            ),
+            n_epochs=arguments.n_epochs,
+            gamma=arguments.gamma,
+            gae_lambda=(
+                arguments.gae_lambda
+            ),
+            clip_range=(
+                arguments.clip_range
+            ),
+            ent_coef=arguments.ent_coef,
+            vf_coef=arguments.vf_coef,
+            max_grad_norm=(
+                arguments.max_grad_norm
+            ),
+            policy_hidden_sizes=(
+                arguments
+                .policy_hidden_sizes
+            ),
+        )
+    )
+    arguments.ppo_configuration.validate_rollout(
         arguments.num_environments
     )
 
@@ -425,6 +512,25 @@ def main():
                     "match the training manifest"
                 )
 
+            requested_ppo_configuration = (
+                arguments
+                .ppo_configuration
+                .manifest_values()
+            )
+
+            if (
+                existing_manifest
+                .ppo_configuration
+                is not None
+                and existing_manifest
+                .ppo_configuration
+                != requested_ppo_configuration
+            ):
+                raise ValueError(
+                    "Resume PPO configuration does not "
+                    "match the training manifest"
+                )
+
         latest_pair = latest_checkpoint_pair(
             checkpoint_directory,
             "swerve_obstacle_curriculum_ppo",
@@ -502,6 +608,10 @@ def main():
                 tensorboard_log=log_directory,
                 seed=arguments.seed,
                 device=arguments.device,
+                configuration=(
+                    arguments
+                    .ppo_configuration
+                ),
             )
 
         checkpoint_callback_frequency = (
@@ -684,6 +794,45 @@ def main():
             f"{evaluation_callback_frequency}"
         )
         print(
+            "ppo_learning_rate="
+            f"{model.learning_rate}"
+        )
+        print(
+            f"ppo_n_steps={model.n_steps}"
+        )
+        print(
+            "ppo_batch_size="
+            f"{model.batch_size}"
+        )
+        print(
+            f"ppo_n_epochs={model.n_epochs}"
+        )
+        print(
+            f"ppo_gamma={model.gamma}"
+        )
+        print(
+            "ppo_gae_lambda="
+            f"{model.gae_lambda}"
+        )
+        print(
+            "ppo_clip_range="
+            f"{model.clip_range(1.0)}"
+        )
+        print(
+            f"ppo_ent_coef={model.ent_coef}"
+        )
+        print(
+            f"ppo_vf_coef={model.vf_coef}"
+        )
+        print(
+            "ppo_max_grad_norm="
+            f"{model.max_grad_norm}"
+        )
+        print(
+            "ppo_policy_hidden_sizes="
+            f"{arguments.policy_hidden_sizes}"
+        )
+        print(
             f"curriculum_mode="
             f"{arguments.curriculum_mode}"
         )
@@ -829,6 +978,11 @@ def main():
             ),
             start_method=(
                 arguments.start_method
+            ),
+            ppo_configuration=(
+                arguments
+                .ppo_configuration
+                .manifest_values()
             ),
         )
         manifest_path = write_training_manifest(

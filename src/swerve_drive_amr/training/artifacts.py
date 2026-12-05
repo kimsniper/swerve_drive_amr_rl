@@ -79,6 +79,7 @@ class TrainingManifest:
     curriculum_stage: str | None = None
     num_environments: int = 1
     start_method: str = "forkserver"
+    ppo_configuration: dict | None = None
 
     def __post_init__(self):
         if self.total_timesteps <= 0:
@@ -125,6 +126,17 @@ class TrainingManifest:
             raise ValueError(
                 "start_method must be forkserver, "
                 "spawn, or fork"
+            )
+
+        if (
+            self.ppo_configuration is not None
+            and not isinstance(
+                self.ppo_configuration,
+                dict,
+            )
+        ):
+            raise TypeError(
+                "ppo_configuration must be a mapping"
             )
 
         if self.curriculum_mode not in {

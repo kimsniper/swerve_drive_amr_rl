@@ -140,6 +140,22 @@ manifest = TrainingManifest(
     curriculum_stage="simple_bypass",
     num_environments=4,
     start_method="spawn",
+    ppo_configuration={
+        "learning_rate": 0.0001,
+        "n_steps": 1024,
+        "batch_size": 128,
+        "n_epochs": 5,
+        "gamma": 0.98,
+        "gae_lambda": 0.90,
+        "clip_range": 0.10,
+        "ent_coef": 0.01,
+        "vf_coef": 0.75,
+        "max_grad_norm": 1.0,
+        "policy_hidden_sizes": [
+            512,
+            256,
+        ],
+    },
 )
 
 manifest_path = write_training_manifest(
@@ -168,6 +184,22 @@ assert (
 assert (
     manifest_values["start_method"]
     == "spawn"
+)
+
+assert (
+    manifest_values[
+        "ppo_configuration"
+    ]["n_steps"]
+    == 1024
+)
+assert (
+    manifest_values[
+        "ppo_configuration"
+    ]["policy_hidden_sizes"]
+    == [
+        512,
+        256,
+    ]
 )
 
 loaded_manifest = read_training_manifest(
