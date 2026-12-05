@@ -19,9 +19,9 @@ from gymnasium import spaces
 import mujoco
 import numpy as np
 
-from rl_amr_rl.rewards.navigation_reward import NavigationReward
-from rl_amr_sim.utils.reference_path import ReferencePath
-from rl_amr_sim.utils.swerve_kinematics import (
+from swerve_drive_amr.rewards.navigation import NavigationReward
+from swerve_drive_amr.paths.reference import ReferencePath
+from swerve_drive_amr.simulation.swerve_kinematics import (
     MODULE_NAMES,
     SwerveKinematics,
 )

@@ -17,7 +17,7 @@ import numpy as np
 
 from gymnasium import spaces
 from rl_amr_sim.envs.amr_navigation_env import AMRNavigationEnv
-from rl_amr_sim.utils.reference_path import ReferencePath
+from swerve_drive_amr.paths.reference import ReferencePath
 
 
 class CurriculumAMRNavigationEnv(

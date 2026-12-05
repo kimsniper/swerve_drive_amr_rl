@@ -23,7 +23,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import numpy as np
 
-from rl_amr_sim.utils.swerve_kinematics import (
+from swerve_drive_amr.simulation.swerve_kinematics import (
     SwerveKinematics,
 )
 

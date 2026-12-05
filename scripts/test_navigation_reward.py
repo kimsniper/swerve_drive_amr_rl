@@ -516,7 +516,7 @@ def test_far_goal_alignment_is_inactive(env):
 
 def test_goal_alignment_distance_validation():
 
-    from rl_amr_rl.rewards.navigation_reward import (
+    from swerve_drive_amr.rewards.navigation import (
         NavigationReward,
     )
 

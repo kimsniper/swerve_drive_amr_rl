@@ -26,7 +26,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
 
-from rl_amr_sim.utils.swerve_kinematics import (
+from swerve_drive_amr.simulation.swerve_kinematics import (
     MODULE_NAMES,
     SwerveKinematics,
 )

@@ -15,7 +15,7 @@
 import numpy as np
 
 from rl_amr_sim.envs.temporary_obstacle_amr_navigation_env import TemporaryObstacleAMRNavigationEnv
-from rl_amr_sim.utils.reference_path import ReferencePath
+from swerve_drive_amr.paths.reference import ReferencePath
 
 
 class PersistentObstacleAMRNavigationEnv(

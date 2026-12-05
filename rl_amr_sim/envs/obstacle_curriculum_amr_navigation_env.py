@@ -15,7 +15,7 @@
 import mujoco
 import numpy as np
 
-from rl_amr_sim.utils.reference_path import (
+from swerve_drive_amr.paths.reference import (
     ReferencePath,
 )
 
