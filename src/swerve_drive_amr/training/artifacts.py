@@ -80,6 +80,9 @@ class TrainingManifest:
     num_environments: int = 1
     start_method: str = "forkserver"
     ppo_configuration: dict | None = None
+    experiment_name: str | None = None
+    experiment_configuration_path: str | None = None
+    created_from_preset: bool = False
 
     def __post_init__(self):
         if self.total_timesteps <= 0:

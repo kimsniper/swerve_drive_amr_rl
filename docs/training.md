@@ -142,3 +142,19 @@ The product of `n_steps` and `num_environments` must be divisible by
 The complete PPO configuration is stored in `training_manifest.json`.
 A `--resume-latest` command must use the same PPO configuration as the
 existing run.
+
+## Reproducible experiment configurations
+
+Versioned JSON presets are available in `configs/ppo/`:
+
+- `baseline.json`
+- `parallel.json`
+
+Run a preset with `--config`. Use `--experiment-name` to
+override the name stored in the preset.
+
+Use `--write-config` to save the complete effective
+configuration used for a run.
+
+The training manifest records the experiment name, source
+configuration path, and whether the run came from a preset.

@@ -45,6 +45,11 @@ from swerve_drive_amr.training.curriculum import (
 from swerve_drive_amr.training.evaluation import (
     TrainingEvaluationCallback,
 )
+from swerve_drive_amr.training.experiment_config import (
+    ExperimentConfiguration,
+    read_experiment_configuration,
+    write_experiment_configuration,
+)
 from swerve_drive_amr.training.promotion import (
     PerformanceCurriculumCallback,
 )
@@ -191,6 +196,20 @@ def parse_arguments():
         )
     )
 
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+    )
+    parser.add_argument(
+        "--experiment-name",
+        default=None,
+    )
+    parser.add_argument(
+        "--write-config",
+        type=Path,
+        default=None,
+    )
     parser.add_argument(
         "--total-timesteps",
         type=int,
@@ -351,7 +370,114 @@ def parse_arguments():
     return parser.parse_args()
 
 
+def apply_experiment_configuration(
+    arguments,
+):
+    """Apply a JSON experiment configuration to parsed arguments."""
+
+    arguments.experiment_configuration = None
+    arguments.experiment_configuration_path = None
+
+    if arguments.config is None:
+        return arguments
+
+    configuration_path = (
+        arguments.config.resolve()
+    )
+    configuration = (
+        read_experiment_configuration(
+            configuration_path
+        )
+    )
+
+    for name, value in (
+        configuration.trainer_values().items()
+    ):
+        setattr(
+            arguments,
+            name,
+            value,
+        )
+
+    arguments.experiment_configuration = (
+        configuration
+    )
+    arguments.experiment_configuration_path = (
+        configuration_path
+    )
+
+    if arguments.experiment_name is None:
+        arguments.experiment_name = (
+            configuration.experiment_name
+        )
+
+    return arguments
+
+
+def create_experiment_configuration(
+    arguments,
+):
+    """Build the effective experiment configuration."""
+
+    experiment_name = (
+        arguments.experiment_name
+        if arguments.experiment_name is not None
+        else "unnamed"
+    )
+
+    return ExperimentConfiguration(
+        experiment_name=experiment_name,
+        total_timesteps=(
+            arguments.total_timesteps
+        ),
+        checkpoint_frequency=(
+            arguments.checkpoint_frequency
+        ),
+        seed=arguments.seed,
+        num_environments=(
+            arguments.num_environments
+        ),
+        start_method=(
+            arguments.start_method
+        ),
+        device=arguments.device,
+        curriculum_mode=(
+            arguments.curriculum_mode
+        ),
+        promotion_consecutive_evaluations=(
+            arguments
+            .promotion_consecutive_evaluations
+        ),
+        curriculum_timesteps=(
+            arguments.curriculum_timesteps
+        ),
+        evaluation_frequency=(
+            arguments.evaluation_frequency
+        ),
+        evaluation_episodes=(
+            arguments.evaluation_episodes
+        ),
+        evaluation_seed_start=(
+            arguments.evaluation_seed_start
+        ),
+        ppo_configuration=(
+            arguments.ppo_configuration
+        ),
+    )
+
+
 def validate_arguments(arguments):
+    if arguments.experiment_name is not None:
+        import re
+
+        if re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9_.-]*",
+            arguments.experiment_name,
+        ) is None:
+            raise ValueError(
+                "Invalid experiment name"
+            )
+
     if arguments.total_timesteps <= 0:
         raise ValueError(
             "total_timesteps must be greater than zero"
@@ -456,7 +582,25 @@ def validate_arguments(arguments):
 
 def main():
     arguments = parse_arguments()
+    apply_experiment_configuration(
+        arguments
+    )
     validate_arguments(arguments)
+
+    effective_configuration = (
+        create_experiment_configuration(
+            arguments
+        )
+    )
+    written_configuration_path = None
+
+    if arguments.write_config is not None:
+        written_configuration_path = (
+            write_experiment_configuration(
+                arguments.write_config,
+                effective_configuration,
+            )
+        )
 
     output_directory = (
         arguments.output_directory.resolve()
@@ -753,6 +897,18 @@ def main():
             "PPO training"
         )
         print(
+            f"experiment_name="
+            f"{arguments.experiment_name}"
+        )
+        print(
+            "written_configuration_path="
+            f"{written_configuration_path}"
+        )
+        print(
+            "experiment_configuration_path="
+            f"{arguments.experiment_configuration_path}"
+        )
+        print(
             f"total_timesteps="
             f"{arguments.total_timesteps}"
         )
@@ -983,6 +1139,22 @@ def main():
                 arguments
                 .ppo_configuration
                 .manifest_values()
+            ),
+            experiment_name=(
+                arguments.experiment_name
+            ),
+            experiment_configuration_path=(
+                str(
+                    arguments
+                    .experiment_configuration_path
+                )
+                if arguments
+                .experiment_configuration_path
+                is not None
+                else None
+            ),
+            created_from_preset=(
+                arguments.config is not None
             ),
         )
         manifest_path = write_training_manifest(

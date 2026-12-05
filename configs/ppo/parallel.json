@@ -1,0 +1,32 @@
+{
+  "checkpoint_frequency": 100000,
+  "curriculum_mode": "timesteps",
+  "curriculum_timesteps": 750000,
+  "device": "auto",
+  "evaluation_episodes": 10,
+  "evaluation_frequency": 100000,
+  "evaluation_seed_start": 10000,
+  "experiment_name": "parallel",
+  "num_environments": 4,
+  "ppo_configuration": {
+    "batch_size": 256,
+    "clip_range": 0.2,
+    "ent_coef": 0.0,
+    "gae_lambda": 0.95,
+    "gamma": 0.99,
+    "learning_rate": 0.0003,
+    "max_grad_norm": 0.5,
+    "n_epochs": 10,
+    "n_steps": 1024,
+    "policy_hidden_sizes": [
+      256,
+      256
+    ],
+    "vf_coef": 0.5
+  },
+  "promotion_consecutive_evaluations": 2,
+  "seed": 0,
+  "start_method": "forkserver",
+  "total_timesteps": 1000000,
+  "version": 1
+}
