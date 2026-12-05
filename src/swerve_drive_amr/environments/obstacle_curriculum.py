@@ -26,6 +26,12 @@ from swerve_drive_amr.environments.obstacle import (
     ObstacleAMRNavigationEnv,
 )
 
+from swerve_drive_amr.training.curriculum import (
+    DEFAULT_CURRICULUM_STAGES,
+    curriculum_stage_for_progress,
+    validate_curriculum_stages,
+)
+
 
 class ObstacleCurriculumAMRNavigationEnv(
     ObstacleAMRNavigationEnv
@@ -46,6 +52,7 @@ class ObstacleCurriculumAMRNavigationEnv(
         collision_penalty=100.0,
         wheel_friction_scale_range=(0.90, 1.10),
         max_episode_steps=1600,
+        curriculum_stages=DEFAULT_CURRICULUM_STAGES,
     ):
         super().__init__(
             reference_path=[
@@ -167,16 +174,70 @@ class ObstacleCurriculumAMRNavigationEnv(
         )
 
         self.scenario_type = None
-
-    def _generate_reference_path(self):
-        scenario_index = int(
-            self.np_random.integers(
-                0,
-                len(self.SCENARIO_TYPES),
+        self.curriculum_stages = (
+            validate_curriculum_stages(
+                curriculum_stages
+            )
+        )
+        self.training_progress = 1.0
+        self.curriculum_stage = (
+            curriculum_stage_for_progress(
+                self.training_progress,
+                self.curriculum_stages,
             )
         )
 
-        self.scenario_type = self.SCENARIO_TYPES[
+    def set_training_progress(self, progress):
+        """Set normalized progress and activate its stage."""
+
+        progress = float(progress)
+
+        if not 0.0 <= progress <= 1.0:
+            raise ValueError(
+                "progress must be in [0, 1]"
+            )
+
+        self.training_progress = progress
+        self.curriculum_stage = (
+            curriculum_stage_for_progress(
+                progress,
+                self.curriculum_stages,
+            )
+        )
+
+    def set_curriculum_stage(self, stage_name):
+        """Select a stage explicitly by name."""
+
+        matches = [
+            stage
+            for stage in self.curriculum_stages
+            if stage.name == stage_name
+        ]
+
+        if not matches:
+            raise ValueError(
+                f"Unknown curriculum stage: {stage_name}"
+            )
+
+        self.curriculum_stage = matches[0]
+        self.training_progress = (
+            self.curriculum_stage
+            .minimum_progress
+        )
+
+    def _generate_reference_path(self):
+        scenario_types = (
+            self.curriculum_stage
+            .scenario_types
+        )
+        scenario_index = int(
+            self.np_random.integers(
+                0,
+                len(scenario_types),
+            )
+        )
+
+        self.scenario_type = scenario_types[
             scenario_index
         ]
 
@@ -186,10 +247,22 @@ class ObstacleCurriculumAMRNavigationEnv(
             )
         )
 
+        maximum_clearance = (
+            0.72
+            + (
+                self.maximum_path_y
+                - 0.72
+            )
+            * self.curriculum_stage.path_scale
+        )
+        maximum_clearance = max(
+            0.72,
+            maximum_clearance,
+        )
         bypass_clearance = float(
             self.np_random.uniform(
                 0.72,
-                self.maximum_path_y,
+                maximum_clearance,
             )
         )
 
@@ -240,10 +313,31 @@ class ObstacleCurriculumAMRNavigationEnv(
             maximum_wheel_friction_scale,
         ) = self.wheel_friction_scale_range
 
+        friction_scale = (
+            self.curriculum_stage
+            .friction_scale
+        )
+        effective_minimum_friction = (
+            1.0
+            + (
+                minimum_wheel_friction_scale
+                - 1.0
+            )
+            * friction_scale
+        )
+        effective_maximum_friction = (
+            1.0
+            + (
+                maximum_wheel_friction_scale
+                - 1.0
+            )
+            * friction_scale
+        )
+
         self.wheel_friction_scales = (
             self.np_random.uniform(
-                minimum_wheel_friction_scale,
-                maximum_wheel_friction_scale,
+                effective_minimum_friction,
+                effective_maximum_friction,
                 size=4,
             )
         )
@@ -260,16 +354,29 @@ class ObstacleCurriculumAMRNavigationEnv(
             self._generate_reference_path()
         )
 
+        offset_scale = (
+            self.curriculum_stage
+            .offset_scale
+        )
+        effective_lateral_offset = (
+            self.maximum_lateral_offset
+            * offset_scale
+        )
+        effective_heading_offset = (
+            self.maximum_heading_offset
+            * offset_scale
+        )
+
         initial_lateral_offset = float(
             self.np_random.uniform(
-                -self.maximum_lateral_offset,
-                self.maximum_lateral_offset,
+                -effective_lateral_offset,
+                effective_lateral_offset,
             )
         )
         initial_heading_offset = float(
             self.np_random.uniform(
-                -self.maximum_heading_offset,
-                self.maximum_heading_offset,
+                -effective_heading_offset,
+                effective_heading_offset,
             )
         )
 
@@ -332,6 +439,24 @@ class ObstacleCurriculumAMRNavigationEnv(
             "goal_x": self.goal_x,
             "goal_y": self.goal_y,
             "scenario_type": self.scenario_type,
+            "training_progress": (
+                self.training_progress
+            ),
+            "curriculum_stage": (
+                self.curriculum_stage.name
+            ),
+            "curriculum_offset_scale": (
+                self.curriculum_stage
+                .offset_scale
+            ),
+            "curriculum_path_scale": (
+                self.curriculum_stage
+                .path_scale
+            ),
+            "curriculum_friction_scale": (
+                self.curriculum_stage
+                .friction_scale
+            ),
             "initial_lateral_offset": (
                 initial_lateral_offset
             ),

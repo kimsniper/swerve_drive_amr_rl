@@ -10,6 +10,13 @@ from swerve_drive_amr.training.artifacts import (
     write_training_manifest,
 )
 
+from swerve_drive_amr.training.curriculum import (
+    CurriculumProgressCallback,
+    CurriculumStage,
+    DEFAULT_CURRICULUM_STAGES,
+    curriculum_stage_for_progress,
+    validate_curriculum_stages,
+)
 from swerve_drive_amr.training.evaluation import (
     EvaluationMetrics,
     TrainingEvaluationCallback,
@@ -31,6 +38,9 @@ from swerve_drive_amr.training.profiles import (
 
 __all__ = [
     "ArtifactPair",
+    "CurriculumProgressCallback",
+    "CurriculumStage",
+    "DEFAULT_CURRICULUM_STAGES",
     "EvaluationMetrics",
     "TrainingEvaluationCallback",
     "TrainingManifest",
@@ -41,11 +51,13 @@ __all__ = [
     "get_training_profile",
     "make_environment",
     "run_training_profile",
+    "curriculum_stage_for_progress",
     "discover_checkpoint_pairs",
     "evaluate_deterministic_policy",
     "evaluation_score",
     "latest_checkpoint_pair",
     "read_training_manifest",
     "resolve_manifest_artifacts",
+    "validate_curriculum_stages",
     "write_training_manifest",
 ]

@@ -39,6 +39,9 @@ from swerve_drive_amr.training.artifacts import (
     write_training_manifest,
 )
 
+from swerve_drive_amr.training.curriculum import (
+    CurriculumProgressCallback,
+)
 from swerve_drive_amr.training.evaluation import (
     TrainingEvaluationCallback,
 )
@@ -219,6 +222,11 @@ def parse_arguments():
         default=None,
     )
     parser.add_argument(
+        "--curriculum-timesteps",
+        type=int,
+        default=750_000,
+    )
+    parser.add_argument(
         "--evaluation-frequency",
         type=int,
         default=100_000,
@@ -255,6 +263,11 @@ def validate_arguments(arguments):
     if arguments.checkpoint_frequency <= 0:
         raise ValueError(
             "checkpoint_frequency must be greater than zero"
+        )
+
+    if arguments.curriculum_timesteps <= 0:
+        raise ValueError(
+            "curriculum_timesteps must be greater than zero"
         )
 
     if arguments.evaluation_frequency <= 0:
@@ -440,8 +453,17 @@ def main():
                 ),
             )
         )
+        curriculum_callback = (
+            CurriculumProgressCallback(
+                curriculum_timesteps=(
+                    arguments
+                    .curriculum_timesteps
+                ),
+            )
+        )
         callbacks = CallbackList(
             [
+                curriculum_callback,
                 checkpoint_callback,
                 evaluation_callback,
             ]
@@ -475,6 +497,10 @@ def main():
         print(
             f"starting_timesteps="
             f"{model.num_timesteps}"
+        )
+        print(
+            f"curriculum_timesteps="
+            f"{arguments.curriculum_timesteps}"
         )
         print(
             f"evaluation_frequency="

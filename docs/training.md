@@ -67,3 +67,23 @@ Best-model selection prioritizes success rate, then lower collision
 rate, shorter final goal distance, greater obstacle clearance, and
 higher mean reward. The training manifest records these evaluation
 artifact paths when periodic evaluation has run.
+
+## Staged obstacle curriculum
+
+Obstacle training advances through four stages:
+
+1. `path_tracking`: straight bypass paths, reduced pose offsets, and
+   nominal wheel friction.
+2. `simple_bypass`: straight and single-turn paths with moderate
+   randomization.
+3. `curved_bypass`: adds S-curves and stronger randomization.
+4. `full_randomization`: enables every scenario and the configured
+   pose, path, and wheel-friction ranges.
+
+`--curriculum-timesteps` sets the cumulative timestep at which the
+schedule reaches full randomization. Progress is based on the model
+timestep counter, so resumed training continues at the correct stage.
+
+Standalone environment instances retain full-randomization behavior.
+The training callback explicitly starts fresh PPO training at curriculum
+progress zero.
