@@ -38,6 +38,10 @@ from swerve_drive_amr.controllers.base import (
 from swerve_drive_amr.evaluation.package_policy import (
     resolve_package_policy,
 )
+from swerve_drive_amr.evaluation.summary import (
+    evaluation_summary,
+    write_evaluation_summary,
+)
 
 from swerve_drive_amr.training.artifacts import (
     resolve_manifest_artifacts,
@@ -582,6 +586,8 @@ def main():
             "episodes must be greater than zero"
         )
 
+    package_experiment = None
+
     if arguments.model_package is not None:
         if (
             arguments.training_run is not None
@@ -596,6 +602,9 @@ def main():
 
         package_files = resolve_package_policy(
             arguments.model_package
+        )
+        package_experiment = (
+            package_files.experiment_name
         )
         arguments.trained_model = (
             package_files.model_path
@@ -864,6 +873,44 @@ def main():
             trained_summary.items()
         ):
             print(f"{key}={value}")
+
+    policy_summaries = {
+        "untrained": summarize_results(
+            untrained_results
+        ),
+        "random": summarize_results(
+            random_results
+        ),
+        "path_preview": summarize_results(
+            path_preview_results
+        ),
+    }
+
+    if trained_results:
+        policy_summaries["trained"] = (
+            summarize_results(
+                trained_results
+            )
+        )
+
+    summary_values = evaluation_summary(
+        policy_summaries=policy_summaries,
+        seed_start=arguments.seed_start,
+        model_package=(
+            arguments.model_package
+        ),
+        package_experiment=(
+            package_experiment
+        ),
+    )
+    summary_path = write_evaluation_summary(
+        output_directory / "summary.json",
+        summary_values,
+    )
+
+    print(
+        f"summary_path={summary_path}"
+    )
 
     print(
         "\nResults written to "

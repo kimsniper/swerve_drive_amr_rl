@@ -198,6 +198,28 @@ for name in expected_result_files:
     assert path.is_file(), path
     assert path.stat().st_size > 0
 
+summary_path = results / "summary.json"
+
+assert summary_path.is_file()
+
+summary = json.loads(
+    summary_path.read_text(
+        encoding="utf-8"
+    )
+)
+
+assert summary["version"] == 1
+assert summary["seed_start"] == 100
+assert summary["episodes"] == 1
+assert summary["model_package"] == str(
+    package.resolve()
+)
+assert (
+    summary["package_experiment"]
+    == "package-smoke"
+)
+assert "trained" in summary["policies"]
+
 shutil.rmtree(
     root,
     ignore_errors=True,
