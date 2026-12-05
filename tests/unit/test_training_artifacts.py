@@ -136,6 +136,8 @@ manifest = TrainingManifest(
     best_normalization_path=(
         "evaluation/best_vecnormalize.pkl"
     ),
+    curriculum_mode="performance",
+    curriculum_stage="simple_bypass",
 )
 
 manifest_path = write_training_manifest(

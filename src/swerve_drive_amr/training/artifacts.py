@@ -75,6 +75,8 @@ class TrainingManifest:
     evaluation_history_path: str | None = None
     best_model_path: str | None = None
     best_normalization_path: str | None = None
+    curriculum_mode: str = "timesteps"
+    curriculum_stage: str | None = None
 
     def __post_init__(self):
         if self.total_timesteps <= 0:
@@ -106,6 +108,24 @@ class TrainingManifest:
             raise ValueError(
                 "latest_checkpoint_steps must be "
                 "greater than zero"
+            )
+
+        if self.curriculum_mode not in {
+            "timesteps",
+            "performance",
+        }:
+            raise ValueError(
+                "curriculum_mode must be timesteps "
+                "or performance"
+            )
+
+        if (
+            self.curriculum_mode == "performance"
+            and self.curriculum_stage is None
+        ):
+            raise ValueError(
+                "Performance curriculum requires "
+                "a persisted stage"
             )
 
         best_values = (

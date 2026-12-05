@@ -23,6 +23,14 @@ from swerve_drive_amr.training.evaluation import (
     evaluate_deterministic_policy,
     evaluation_score,
 )
+from swerve_drive_amr.training.promotion import (
+    CurriculumPromotionPolicy,
+    DEFAULT_PROMOTION_THRESHOLDS,
+    PerformanceCurriculumCallback,
+    PromotionThreshold,
+    metrics_meet_threshold,
+    validate_promotion_thresholds,
+)
 from swerve_drive_amr.training.profile_runner import (
     create_model,
     create_vector_environment,
@@ -39,9 +47,13 @@ from swerve_drive_amr.training.profiles import (
 __all__ = [
     "ArtifactPair",
     "CurriculumProgressCallback",
+    "CurriculumPromotionPolicy",
     "CurriculumStage",
+    "DEFAULT_PROMOTION_THRESHOLDS",
     "DEFAULT_CURRICULUM_STAGES",
     "EvaluationMetrics",
+    "PerformanceCurriculumCallback",
+    "PromotionThreshold",
     "TrainingEvaluationCallback",
     "TrainingManifest",
     "TRAINING_PROFILES",
@@ -56,8 +68,10 @@ __all__ = [
     "evaluate_deterministic_policy",
     "evaluation_score",
     "latest_checkpoint_pair",
+    "metrics_meet_threshold",
     "read_training_manifest",
     "resolve_manifest_artifacts",
     "validate_curriculum_stages",
+    "validate_promotion_thresholds",
     "write_training_manifest",
 ]

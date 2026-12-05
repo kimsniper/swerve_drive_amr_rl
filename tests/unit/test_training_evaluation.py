@@ -108,6 +108,8 @@ class FakeEnvironment:
 environment = FakeEnvironment()
 environment.closed = False
 
+observed_metrics = []
+
 callback = TrainingEvaluationCallback(
     evaluation_environment=environment,
     evaluation_frequency=1024,
@@ -115,6 +117,9 @@ callback = TrainingEvaluationCallback(
     seed_start=1000,
     output_directory=root,
     verbose=0,
+    metrics_listeners=(
+        observed_metrics.append,
+    ),
 )
 
 assert callback.evaluation_frequency == 1024
@@ -122,6 +127,26 @@ assert callback.evaluation_episodes == 4
 assert callback.seed_start == 1000
 assert callback.best_score is None
 assert callback.best_metrics is None
+assert callback.metrics_listeners == (
+    observed_metrics.append,
+)
+
+try:
+    TrainingEvaluationCallback(
+        evaluation_environment=environment,
+        evaluation_frequency=1024,
+        evaluation_episodes=4,
+        seed_start=1000,
+        output_directory=root,
+        verbose=0,
+        metrics_listeners=(object(),),
+    )
+except TypeError:
+    pass
+else:
+    raise AssertionError(
+        "A non-callable metrics listener was accepted."
+    )
 
 callback.close()
 assert environment.closed

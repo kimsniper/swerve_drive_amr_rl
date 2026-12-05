@@ -36,6 +36,7 @@ from swerve_drive_amr.environments.obstacle_curriculum import (
 from swerve_drive_amr.training.artifacts import (
     TrainingManifest,
     latest_checkpoint_pair,
+    read_training_manifest,
     write_training_manifest,
 )
 
@@ -44,6 +45,9 @@ from swerve_drive_amr.training.curriculum import (
 )
 from swerve_drive_amr.training.evaluation import (
     TrainingEvaluationCallback,
+)
+from swerve_drive_amr.training.promotion import (
+    PerformanceCurriculumCallback,
 )
 
 
@@ -222,6 +226,19 @@ def parse_arguments():
         default=None,
     )
     parser.add_argument(
+        "--curriculum-mode",
+        choices=(
+            "timesteps",
+            "performance",
+        ),
+        default="timesteps",
+    )
+    parser.add_argument(
+        "--promotion-consecutive-evaluations",
+        type=int,
+        default=2,
+    )
+    parser.add_argument(
         "--curriculum-timesteps",
         type=int,
         default=750_000,
@@ -263,6 +280,15 @@ def validate_arguments(arguments):
     if arguments.checkpoint_frequency <= 0:
         raise ValueError(
             "checkpoint_frequency must be greater than zero"
+        )
+
+    if (
+        arguments.promotion_consecutive_evaluations
+        <= 0
+    ):
+        raise ValueError(
+            "promotion_consecutive_evaluations "
+            "must be greater than zero"
         )
 
     if arguments.curriculum_timesteps <= 0:
@@ -430,6 +456,69 @@ def main():
         evaluation_environment.training = False
         evaluation_environment.norm_reward = False
 
+        performance_curriculum_callback = None
+        initial_performance_stage = None
+
+        if (
+            resumed_training
+            and arguments.curriculum_mode
+            == "performance"
+        ):
+            try:
+                existing_manifest = (
+                    read_training_manifest(
+                        output_directory
+                    )
+                )
+            except FileNotFoundError:
+                existing_manifest = None
+
+            if (
+                existing_manifest is not None
+                and existing_manifest.curriculum_mode
+                == "performance"
+            ):
+                initial_performance_stage = (
+                    existing_manifest
+                    .curriculum_stage
+                )
+
+        if (
+            arguments.curriculum_mode
+            == "performance"
+        ):
+            performance_curriculum_callback = (
+                PerformanceCurriculumCallback(
+                    required_consecutive_evaluations=(
+                        arguments
+                        .promotion_consecutive_evaluations
+                    ),
+                    evaluation_environment=(
+                        evaluation_environment
+                    ),
+                    initial_stage=(
+                        initial_performance_stage
+                    ),
+                )
+            )
+            curriculum_callback = (
+                performance_curriculum_callback
+            )
+            metrics_listeners = (
+                performance_curriculum_callback
+                .observe_metrics,
+            )
+        else:
+            curriculum_callback = (
+                CurriculumProgressCallback(
+                    curriculum_timesteps=(
+                        arguments
+                        .curriculum_timesteps
+                    ),
+                )
+            )
+            metrics_listeners = ()
+
         evaluation_callback = (
             TrainingEvaluationCallback(
                 evaluation_environment=(
@@ -451,13 +540,8 @@ def main():
                     output_directory
                     / "evaluation"
                 ),
-            )
-        )
-        curriculum_callback = (
-            CurriculumProgressCallback(
-                curriculum_timesteps=(
-                    arguments
-                    .curriculum_timesteps
+                metrics_listeners=(
+                    metrics_listeners
                 ),
             )
         )
@@ -497,6 +581,14 @@ def main():
         print(
             f"starting_timesteps="
             f"{model.num_timesteps}"
+        )
+        print(
+            f"curriculum_mode="
+            f"{arguments.curriculum_mode}"
+        )
+        print(
+            "promotion_consecutive_evaluations="
+            f"{arguments.promotion_consecutive_evaluations}"
         )
         print(
             f"curriculum_timesteps="
@@ -619,6 +711,17 @@ def main():
                 if evaluation_callback
                 .best_normalization_path.is_file()
                 else None
+            ),
+            curriculum_mode=(
+                arguments.curriculum_mode
+            ),
+            curriculum_stage=(
+                performance_curriculum_callback
+                .current_stage.name
+                if performance_curriculum_callback
+                is not None
+                else curriculum_callback
+                .current_stage
             ),
         )
         manifest_path = write_training_manifest(

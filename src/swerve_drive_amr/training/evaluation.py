@@ -222,6 +222,7 @@ class TrainingEvaluationCallback(BaseCallback):
         seed_start,
         output_directory,
         verbose=1,
+        metrics_listeners=(),
     ):
         super().__init__(verbose=verbose)
 
@@ -268,6 +269,15 @@ class TrainingEvaluationCallback(BaseCallback):
 
         self.best_score = None
         self.best_metrics = None
+        self.metrics_listeners = tuple(
+            metrics_listeners
+        )
+
+        for listener in self.metrics_listeners:
+            if not callable(listener):
+                raise TypeError(
+                    "Every metrics listener must be callable"
+                )
 
     def _on_step(self):
         if (
@@ -292,6 +302,9 @@ class TrainingEvaluationCallback(BaseCallback):
             timesteps=self.num_timesteps,
         )
         score = evaluation_score(metrics)
+
+        for listener in self.metrics_listeners:
+            listener(metrics)
 
         with self.history_path.open(
             "a",

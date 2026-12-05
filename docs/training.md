@@ -87,3 +87,23 @@ timestep counter, so resumed training continues at the correct stage.
 Standalone environment instances retain full-randomization behavior.
 The training callback explicitly starts fresh PPO training at curriculum
 progress zero.
+
+## Performance-aware promotion
+
+The default `--curriculum-mode timesteps` follows the fixed cumulative
+timestep schedule.
+
+Use `--curriculum-mode performance` to advance only after deterministic
+evaluation meets the stage threshold for the configured number of
+consecutive evaluations:
+
+    --curriculum-mode performance
+    --promotion-consecutive-evaluations 2
+
+Promotion requires minimum success rate plus maximum collision and
+truncation rates. Failed evaluations reset the consecutive qualifying
+count. The final stage never promotes further.
+
+Performance mode applies the same stage to training and evaluation
+environments. The current stage is written to `training_manifest.json`
+and restored when training resumes from the run directory.
