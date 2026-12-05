@@ -32,6 +32,12 @@ from swerve_drive_amr.environments.obstacle_curriculum import (
     ObstacleCurriculumAMRNavigationEnv,
 )
 
+from swerve_drive_amr.training.artifacts import (
+    TrainingManifest,
+    latest_checkpoint_pair,
+    write_training_manifest,
+)
+
 
 DEFAULT_TOTAL_TIMESTEPS = 1_000_000
 DEFAULT_CHECKPOINT_FREQUENCY = 100_000
@@ -194,6 +200,10 @@ def parse_arguments():
         ),
     )
     parser.add_argument(
+        "--resume-latest",
+        action="store_true",
+    )
+    parser.add_argument(
         "--resume-model",
         type=Path,
         default=None,
@@ -230,6 +240,18 @@ def validate_arguments(arguments):
         arguments.resume_model,
         arguments.resume_normalization,
     )
+
+    if (
+        arguments.resume_latest
+        and any(
+            value is not None
+            for value in resume_paths
+        )
+    ):
+        raise ValueError(
+            "--resume-latest cannot be combined "
+            "with explicit resume paths"
+        )
 
     if (
         any(
@@ -274,6 +296,18 @@ def main():
         parents=True,
         exist_ok=True,
     )
+
+    if arguments.resume_latest:
+        latest_pair = latest_checkpoint_pair(
+            checkpoint_directory,
+            "swerve_obstacle_curriculum_ppo",
+        )
+        arguments.resume_model = (
+            latest_pair.model_path
+        )
+        arguments.resume_normalization = (
+            latest_pair.normalization_path
+        )
 
     raw_wrapper = None
     resumed_training = (
@@ -399,6 +433,57 @@ def main():
             str(normalization_path)
         )
 
+        try:
+            latest_pair = latest_checkpoint_pair(
+                checkpoint_directory,
+                "swerve_obstacle_curriculum_ppo",
+            )
+        except FileNotFoundError:
+            latest_pair = None
+
+        manifest = TrainingManifest(
+            seed=arguments.seed,
+            total_timesteps=int(
+                model.num_timesteps
+            ),
+            model_path=(
+                f"{model_path.name}.zip"
+            ),
+            normalization_path=(
+                normalization_path.name
+            ),
+            latest_checkpoint_model=(
+                str(
+                    latest_pair.model_path
+                    .relative_to(
+                        output_directory
+                    )
+                )
+                if latest_pair is not None
+                else None
+            ),
+            latest_checkpoint_normalization=(
+                str(
+                    latest_pair
+                    .normalization_path
+                    .relative_to(
+                        output_directory
+                    )
+                )
+                if latest_pair is not None
+                else None
+            ),
+            latest_checkpoint_steps=(
+                latest_pair.steps
+                if latest_pair is not None
+                else None
+            ),
+        )
+        manifest_path = write_training_manifest(
+            output_directory,
+            manifest,
+        )
+
         print(
             "Swerve obstacle curriculum "
             "PPO training complete"
@@ -409,6 +494,9 @@ def main():
         print(
             "normalization_path="
             f"{normalization_path}"
+        )
+        print(
+            f"manifest_path={manifest_path}"
         )
 
     finally:

@@ -82,3 +82,5 @@ Pending:
 - Four-module physical domain randomization
 - Meaningful PPO training
 - Gazebo validation against Nav2 DWB
+
+See `docs/training.md` for fresh training, checkpoint resume, manifests, and trained-policy evaluation.

@@ -35,6 +35,9 @@ from swerve_drive_amr.controllers import (
 from swerve_drive_amr.controllers.base import (
     Controller,
 )
+from swerve_drive_amr.training.artifacts import (
+    resolve_manifest_artifacts,
+)
 from swerve_drive_amr.training.train_swerve_obstacle_curriculum_ppo import (
     create_model,
     create_vector_environment,
@@ -512,9 +515,9 @@ def write_results(path, results):
 def parse_arguments():
     parser = argparse.ArgumentParser(
         description=(
-            "Evaluate untrained, random, and "
-            "path-preview swerve local-navigation "
-            "policies."
+            "Evaluate untrained, random, "
+            "path-preview, and optional trained "
+            "swerve local-navigation policies."
         )
     )
 
@@ -531,6 +534,11 @@ def parse_arguments():
     parser.add_argument(
         "--device",
         default="cpu",
+    )
+    parser.add_argument(
+        "--training-run",
+        type=Path,
+        default=None,
     )
     parser.add_argument(
         "--trained-model",
@@ -563,6 +571,30 @@ def main():
     if arguments.episodes <= 0:
         raise ValueError(
             "episodes must be greater than zero"
+        )
+
+    if arguments.training_run is not None:
+        if (
+            arguments.trained_model is not None
+            or arguments.normalization_state
+            is not None
+        ):
+            raise ValueError(
+                "--training-run cannot be combined "
+                "with explicit trained paths"
+            )
+
+        trained_artifacts = (
+            resolve_manifest_artifacts(
+                arguments.training_run
+            )
+        )
+        arguments.trained_model = (
+            trained_artifacts.model_path
+        )
+        arguments.normalization_state = (
+            trained_artifacts
+            .normalization_path
         )
 
     trained_paths = (

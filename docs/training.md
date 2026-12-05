@@ -1,0 +1,46 @@
+# PPO Training Workflow
+
+## Fresh training
+
+Run:
+
+    python -m swerve_drive_amr.training.train_swerve_obstacle_curriculum_ppo --total-timesteps 1000000 --checkpoint-frequency 100000 --seed 0 --device cpu --output-directory artifacts/training/main --log-directory artifacts/training/main/logs
+
+The run directory contains the final PPO model, the matching
+VecNormalize state, checkpoint pairs, TensorBoard logs, and
+training_manifest.json.
+
+## Resume the newest checkpoint
+
+Run:
+
+    python -m swerve_drive_amr.training.train_swerve_obstacle_curriculum_ppo --total-timesteps 100000 --checkpoint-frequency 100000 --resume-latest --seed 0 --device cpu --output-directory artifacts/training/main --log-directory artifacts/training/main/logs
+
+For resumed training, --total-timesteps is the number of additional
+steps. The model timestep count and normalization statistics continue
+from the selected checkpoint.
+
+The --resume-latest option selects the newest complete model and
+normalization pair. Incomplete checkpoint files are ignored.
+
+## Resume explicit files
+
+Use --resume-model and --resume-normalization together when a specific
+checkpoint pair is required. Do not combine explicit resume paths with
+--resume-latest.
+
+## Training manifest
+
+training_manifest.json stores the seed, cumulative timestep count, final
+model, final normalization state, and newest complete checkpoint pair.
+Artifact paths are relative to the run directory.
+
+## Evaluate a completed run
+
+Run:
+
+    python -m swerve_drive_amr.evaluation.baselines --episodes 20 --seed-start 1000 --device cpu --training-run artifacts/training/main --output-directory artifacts/evaluation/results/main
+
+The evaluator loads the final model and matching normalization state
+from the manifest. Explicit --trained-model and --normalization-state
+paths remain supported, but cannot be combined with --training-run.
