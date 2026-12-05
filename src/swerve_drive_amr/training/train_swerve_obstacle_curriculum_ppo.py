@@ -44,12 +44,15 @@ def make_environment():
     )
 
 
-def create_vector_environment():
+def create_vector_environment(seed=None):
     vector_environment = DummyVecEnv(
         [
             make_environment,
         ]
     )
+
+    if seed is not None:
+        vector_environment.seed(seed)
 
     return VecNormalize(
         vector_environment,
@@ -86,8 +89,10 @@ def create_model(
                 256,
             ],
         },
-        tensorboard_log=str(
-            tensorboard_log
+        tensorboard_log=(
+            str(tensorboard_log)
+            if tensorboard_log is not None
+            else None
         ),
         verbose=1,
         seed=seed,
@@ -184,7 +189,9 @@ def main():
     )
 
     vector_environment = (
-        create_vector_environment()
+        create_vector_environment(
+            seed=arguments.seed
+        )
     )
 
     try:
