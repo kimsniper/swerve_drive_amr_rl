@@ -45,3 +45,19 @@ fail.
 A valid model package preserves its supporting evidence and file
 integrity. Validation does not replace deployment-specific safety
 review or field testing.
+
+## Choose the packaged model
+
+By default, the command packages the training manifest's saved best
+evaluation model.
+
+To package the final trained model instead, use:
+
+    python -m swerve_drive_amr.evaluation.model_package \
+        --comparison-report artifacts/comparisons/report.json \
+        --experiment-name candidate \
+        --output-directory artifacts/releases/candidate \
+        --model-source final
+
+The package manifest records `model_source`, `source_model_path`, and
+`source_normalization_path` so the selected artifacts are explicit.

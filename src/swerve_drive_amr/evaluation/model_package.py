@@ -154,6 +154,7 @@ def create_model_package(
     comparison_report_path,
     experiment_name,
     output_directory,
+    model_source="best",
 ):
     """Create and validate one model package directory."""
 
@@ -179,6 +180,14 @@ def create_model_package(
         run_directory
     )
 
+    if model_source not in {
+        "best",
+        "final",
+    }:
+        raise ValueError(
+            "model_source must be best or final"
+        )
+
     if (
         manifest.experiment_name
         and manifest.experiment_name
@@ -189,26 +198,42 @@ def create_model_package(
             "the comparison report"
         )
 
-    if (
-        manifest.best_model_path is None
-        or manifest.best_normalization_path
-        is None
-        or manifest.evaluation_history_path
-        is None
-    ):
+    if manifest.evaluation_history_path is None:
         raise ValueError(
-            "Promotion requires best model, best "
-            "normalization, and evaluation history"
+            "Model package requires evaluation history"
+        )
+
+    if model_source == "best":
+        if (
+            manifest.best_model_path is None
+            or manifest.best_normalization_path
+            is None
+        ):
+            raise ValueError(
+                "Best model package requires best model "
+                "and normalization paths"
+            )
+
+        selected_model_path = (
+            manifest.best_model_path
+        )
+        selected_normalization_path = (
+            manifest.best_normalization_path
+        )
+    else:
+        selected_model_path = manifest.model_path
+        selected_normalization_path = (
+            manifest.normalization_path
         )
 
     sources = {
         "model.zip": (
             run_directory
-            / manifest.best_model_path
+            / selected_model_path
         ).resolve(),
         "normalization.pkl": (
             run_directory
-            / manifest.best_normalization_path
+            / selected_normalization_path
         ).resolve(),
         "training_manifest.json": (
             run_directory
@@ -268,6 +293,13 @@ def create_model_package(
                 report_path
             ),
             "selected_rank": selected["rank"],
+            "model_source": model_source,
+            "source_model_path": (
+                selected_model_path
+            ),
+            "source_normalization_path": (
+                selected_normalization_path
+            ),
             "best_metrics": selected[
                 "best_metrics"
             ],
@@ -391,6 +423,14 @@ def parse_arguments():
         default=None,
     )
     parser.add_argument(
+        "--model-source",
+        choices=(
+            "best",
+            "final",
+        ),
+        default="best",
+    )
+    parser.add_argument(
         "--validate-only",
         type=Path,
         default=None,
@@ -455,6 +495,7 @@ def main():
         output_directory=(
             arguments.output_directory
         ),
+        model_source=arguments.model_source,
     )
     values = validate_model_package(
         output_path

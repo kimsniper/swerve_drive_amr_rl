@@ -173,6 +173,39 @@ assert (
     package / "normalization.pkl"
 ).read_bytes() == b"best-normalization"
 
+final_package = create_model_package(
+    comparison_report_path=report_path,
+    experiment_name="candidate",
+    output_directory=(
+        root / "release" / "candidate-final"
+    ),
+    model_source="final",
+)
+
+assert (
+    final_package / "model.zip"
+).read_bytes() == b"final-model"
+
+assert (
+    final_package / "normalization.pkl"
+).read_bytes() == b"final-normalization"
+
+final_manifest = validate_model_package(
+    final_package
+)
+
+assert final_manifest["model_source"] == "final"
+assert (
+    final_manifest["source_model_path"]
+    == final_model.name
+)
+assert (
+    final_manifest[
+        "source_normalization_path"
+    ]
+    == final_normalization.name
+)
+
 manifest = validate_model_package(
     package
 )
@@ -183,9 +216,34 @@ assert (
     == "candidate"
 )
 assert manifest["selected_rank"] == 1
+assert manifest["model_source"] == "best"
+assert (
+    manifest["source_model_path"]
+    == "evaluation/best_model.zip"
+)
+assert (
+    manifest["source_normalization_path"]
+    == "evaluation/best_vecnormalize.pkl"
+)
 assert set(manifest["checksums"]) == set(
     PACKAGE_FILES
 )
+
+try:
+    create_model_package(
+        comparison_report_path=report_path,
+        experiment_name="candidate",
+        output_directory=(
+            root / "invalid-source"
+        ),
+        model_source="unknown",
+    )
+except ValueError:
+    pass
+else:
+    raise AssertionError(
+        "Unknown model source was accepted."
+    )
 
 try:
     create_model_package(

@@ -156,6 +156,8 @@ created = subprocess.run(
         "candidate",
         "--output-directory",
         str(package),
+        "--model-source",
+        "final",
     ],
     check=True,
     capture_output=True,
@@ -225,6 +227,23 @@ assert (
     == "candidate"
 )
 assert package_metadata["selected_rank"] == 1
+assert package_metadata["model_source"] == "final"
+assert (
+    package_metadata["source_model_path"]
+    == "final_model.zip"
+)
+assert (
+    package_metadata[
+        "source_normalization_path"
+    ]
+    == "final_normalization.pkl"
+)
+assert (
+    package / "model.zip"
+).read_bytes() == b"final-model"
+assert (
+    package / "normalization.pkl"
+).read_bytes() == b"final-normalization"
 assert set(
     package_metadata["checksums"]
 ) == expected_files - {
