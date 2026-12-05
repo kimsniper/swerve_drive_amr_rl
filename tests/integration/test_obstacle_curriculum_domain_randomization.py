@@ -12,19 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from pathlib import Path
-import sys
 
 from gymnasium.utils.env_checker import check_env
 import numpy as np
 from stable_baselines3.common.env_checker import (
     check_env as check_sb3_env,
 )
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
 
 from swerve_drive_amr.environments.obstacle_curriculum import (
     ObstacleCurriculumAMRNavigationEnv,

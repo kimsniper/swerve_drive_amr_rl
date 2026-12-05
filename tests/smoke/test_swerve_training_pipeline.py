@@ -14,7 +14,6 @@
 
 from pathlib import Path
 import shutil
-import sys
 
 import numpy as np
 from stable_baselines3 import PPO
@@ -22,11 +21,6 @@ from stable_baselines3.common.vec_env import (
     VecNormalize,
 )
 
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
 
 from swerve_drive_amr.training.train_swerve_obstacle_curriculum_ppo import (
     create_model,

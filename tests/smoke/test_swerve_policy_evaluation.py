@@ -14,15 +14,9 @@
 
 from pathlib import Path
 import shutil
-import sys
 
 import numpy as np
 
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
 
 from swerve_drive_amr.evaluation.baselines import (
     create_random_environment,

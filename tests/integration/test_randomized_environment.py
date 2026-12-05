@@ -12,23 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from pathlib import Path
-import sys
 
+from gymnasium.utils.env_checker import check_env
 import numpy as np
-
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
-
-from swerve_drive_amr.environments.curriculum import (
-    CurriculumAMRNavigationEnv,
+from stable_baselines3.common.env_checker import (
+    check_env as check_sb3_env,
 )
 
 
-env = CurriculumAMRNavigationEnv()
+from swerve_drive_amr.environments.randomized import (
+    RandomizedAMRNavigationEnv,
+)
+
+
+env = RandomizedAMRNavigationEnv()
 
 first_observation, first_info = env.reset(
     seed=0
@@ -46,10 +43,6 @@ np.testing.assert_allclose(
     second_info["reference_path_points"],
 )
 
-assert (
-    first_info["scenario_type"]
-    == second_info["scenario_type"]
-)
 assert np.isclose(
     first_info["initial_lateral_offset"],
     second_info["initial_lateral_offset"],
@@ -59,60 +52,47 @@ assert np.isclose(
     second_info["initial_heading_offset"],
 )
 
+assert first_observation.shape == (15,)
 assert env.observation_space.shape == (15,)
 assert env.action_space.shape == (3,)
-assert first_observation.shape == (15,)
 assert env.observation_space.contains(
     first_observation
 )
 
 print("Seed reproducibility passed.")
-print("Bounded swerve interface passed.")
 
-scenario_counts = {
-    scenario_type: 0
-    for scenario_type in env.SCENARIO_TYPES
-}
+paths = []
 
-for seed in range(100):
-    observation, info = env.reset(
-        seed=seed
-    )
+for episode_index in range(10):
+    observation, info = env.reset()
 
-    scenario_type = info[
-        "scenario_type"
-    ]
     path = info[
         "reference_path_points"
     ]
 
-    scenario_counts[
-        scenario_type
-    ] += 1
+    paths.append(path.copy())
 
-    initial_lateral_offset = info[
+    lateral_offset = info[
         "initial_lateral_offset"
     ]
-    initial_heading_offset = info[
+    heading_offset = info[
         "initial_heading_offset"
     ]
 
     print(
-        f"seed={seed:03d} "
-        f"scenario={scenario_type} "
-        f"lateral_offset="
-        f"{initial_lateral_offset:.4f} "
-        f"heading_offset="
-        f"{initial_heading_offset:.4f} "
+        f"episode={episode_index:02d} "
+        f"lateral_offset={lateral_offset:.4f} "
+        f"heading_offset={heading_offset:.4f} "
+        f"path_length="
+        f"{env.reference_path.total_length:.4f} "
         f"signed_path_error="
         f"{info['signed_path_error']:.4f} "
         f"heading_error="
-        f"{info['heading_error']:.4f} "
-        f"path_length="
-        f"{env.reference_path.total_length:.4f}"
+        f"{info['heading_error']:.4f}"
     )
 
-    assert scenario_type in scenario_counts
+    print(path)
+
     assert observation.shape == (15,)
     assert env.observation_space.contains(
         observation
@@ -121,15 +101,12 @@ for seed in range(100):
         np.isfinite(observation)
     )
 
-    assert (
-        abs(initial_lateral_offset)
-        <= env.maximum_lateral_offset
-    )
-    assert (
-        abs(initial_heading_offset)
-        <= env.maximum_heading_offset
-    )
+    assert abs(lateral_offset) <= 0.10
+    assert abs(heading_offset) <= 0.25
 
+    assert np.all(
+        np.abs(path[1:-1, 1]) <= 0.35
+    )
     np.testing.assert_allclose(
         path[0],
         [0.0, 0.0],
@@ -139,36 +116,6 @@ for seed in range(100):
         [2.0, 0.0],
     )
 
-    assert np.all(
-        np.abs(path[1:-1, 1])
-        <= env.maximum_path_y + 1e-12
-    )
-
-    if scenario_type == "straight":
-        np.testing.assert_allclose(
-            path[:, 1],
-            0.0,
-        )
-
-    elif scenario_type == "single_turn":
-        interior_y = path[1:-1, 1]
-
-        assert np.all(
-            interior_y >= 0.0
-        ) or np.all(
-            interior_y <= 0.0
-        )
-
-    elif scenario_type == "s_curve":
-        interior_y = path[1:-1, 1]
-
-        assert np.any(
-            interior_y > 0.0
-        )
-        assert np.any(
-            interior_y < 0.0
-        )
-
     (
         next_observation,
         reward,
@@ -177,7 +124,7 @@ for seed in range(100):
         step_info,
     ) = env.step(
         np.array(
-            [0.10, 0.05, 0.02],
+            [0.0, 0.0, 0.0],
             dtype=np.float32,
         )
     )
@@ -190,21 +137,34 @@ for seed in range(100):
     assert not terminated
     assert not truncated
 
-print("\nScenario counts")
-
-for (
-    scenario_type,
-    scenario_count,
-) in scenario_counts.items():
-    print(
-        f"{scenario_type}={scenario_count}"
+path_variation_detected = any(
+    not np.allclose(
+        paths[0],
+        path,
     )
+    for path in paths[1:]
+)
 
-    assert scenario_count > 0
+assert path_variation_detected
+
+print("Path variation passed.")
 
 env.close()
 
-print("Scenario coverage passed.")
+check_env(
+    RandomizedAMRNavigationEnv(),
+    skip_render_check=True,
+)
+
+check_sb3_env(
+    RandomizedAMRNavigationEnv(),
+    warn=True,
+)
+
 print(
-    "Curriculum swerve environment test passed."
+    "Gymnasium and Stable-Baselines3 "
+    "randomized checks passed."
+)
+print(
+    "Randomized swerve environment test passed."
 )

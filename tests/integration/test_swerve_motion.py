@@ -12,19 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from pathlib import Path
-import sys
 
 import mujoco
 import numpy as np
 
 from swerve_drive_amr.assets.resources import get_mujoco_model_path
 
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
 
 from swerve_drive_amr.simulation.swerve_kinematics import (
     MODULE_NAMES,
