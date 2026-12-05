@@ -35,6 +35,10 @@ from swerve_drive_amr.controllers import (
 from swerve_drive_amr.controllers.base import (
     Controller,
 )
+from swerve_drive_amr.evaluation.package_policy import (
+    resolve_package_policy,
+)
+
 from swerve_drive_amr.training.artifacts import (
     resolve_manifest_artifacts,
 )
@@ -536,6 +540,11 @@ def parse_arguments():
         default="cpu",
     )
     parser.add_argument(
+        "--model-package",
+        type=Path,
+        default=None,
+    )
+    parser.add_argument(
         "--training-run",
         type=Path,
         default=None,
@@ -571,6 +580,37 @@ def main():
     if arguments.episodes <= 0:
         raise ValueError(
             "episodes must be greater than zero"
+        )
+
+    if arguments.model_package is not None:
+        if (
+            arguments.training_run is not None
+            or arguments.trained_model is not None
+            or arguments.normalization_state
+            is not None
+        ):
+            raise ValueError(
+                "--model-package cannot be combined "
+                "with other trained-policy sources"
+            )
+
+        package_files = resolve_package_policy(
+            arguments.model_package
+        )
+        arguments.trained_model = (
+            package_files.model_path
+        )
+        arguments.normalization_state = (
+            package_files.normalization_path
+        )
+
+        print(
+            "model_package="
+            f"{package_files.package_directory}"
+        )
+        print(
+            "package_experiment="
+            f"{package_files.experiment_name}"
         )
 
     if arguments.training_run is not None:
