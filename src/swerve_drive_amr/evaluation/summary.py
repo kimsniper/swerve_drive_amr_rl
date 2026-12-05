@@ -120,6 +120,7 @@ def evaluation_summary(
     seed_start,
     model_package=None,
     package_experiment=None,
+    scenario_summaries=None,
 ):
     """Create one versioned evaluation summary."""
 
@@ -176,6 +177,79 @@ def evaluation_summary(
             "seed_start must be an integer"
         )
 
+    if scenario_summaries is None:
+        scenario_summaries = {}
+
+    if not isinstance(
+        scenario_summaries,
+        dict,
+    ):
+        raise TypeError(
+            "scenario_summaries must contain an object"
+        )
+
+    if (
+        set(scenario_summaries)
+        - set(normalized)
+    ):
+        raise ValueError(
+            "Scenario summaries contain an unknown policy"
+        )
+
+    allowed_scenarios = {
+        "straight",
+        "single_turn",
+        "s_curve",
+        "randomized_curve",
+    }
+    normalized_scenarios = {}
+
+    for policy, scenarios in (
+        scenario_summaries.items()
+    ):
+        if not isinstance(scenarios, dict):
+            raise TypeError(
+                "Policy scenario summaries must contain an object"
+            )
+
+        unknown_scenarios = (
+            set(scenarios)
+            - allowed_scenarios
+        )
+
+        if unknown_scenarios:
+            raise ValueError(
+                "Unknown scenarios: "
+                + ", ".join(
+                    sorted(unknown_scenarios)
+                )
+            )
+
+        normalized_scenarios[policy] = {
+            scenario: validate_policy_summary(
+                values
+            )
+            for scenario, values
+            in scenarios.items()
+        }
+
+        scenario_episode_count = sum(
+            values["episodes"]
+            for values
+            in normalized_scenarios[
+                policy
+            ].values()
+        )
+
+        if (
+            scenario_episode_count
+            != normalized[policy]["episodes"]
+        ):
+            raise ValueError(
+                "Scenario episode counts do not match "
+                "the policy summary"
+            )
+
     if (
         package_experiment is not None
         and model_package is None
@@ -199,6 +273,7 @@ def evaluation_summary(
             package_experiment
         ),
         "policies": normalized,
+        "scenarios": normalized_scenarios,
     }
 
 
@@ -266,6 +341,7 @@ def read_evaluation_summary(path):
         "model_package",
         "package_experiment",
         "policies",
+        "scenarios",
     }
 
     missing = required - set(values)
@@ -289,6 +365,9 @@ def read_evaluation_summary(path):
         model_package=values["model_package"],
         package_experiment=(
             values["package_experiment"]
+        ),
+        scenario_summaries=(
+            values["scenarios"]
         ),
     )
 

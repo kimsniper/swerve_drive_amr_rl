@@ -79,6 +79,14 @@ values = evaluation_summary(
         root / "package"
     ),
     package_experiment="candidate",
+    scenario_summaries={
+        "random": {
+            "straight": random,
+        },
+        "trained": {
+            "single_turn": trained,
+        },
+    },
 )
 
 assert values["version"] == (
@@ -92,6 +100,14 @@ assert values["package_experiment"] == (
 assert values["policies"]["trained"] == (
     trained
 )
+assert values["scenarios"] == {
+    "random": {
+        "straight": random,
+    },
+    "trained": {
+        "single_turn": trained,
+    },
+}
 
 path = root / "nested" / "summary.json"
 

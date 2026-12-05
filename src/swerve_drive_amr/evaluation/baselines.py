@@ -42,6 +42,9 @@ from swerve_drive_amr.evaluation.summary import (
     evaluation_summary,
     write_evaluation_summary,
 )
+from swerve_drive_amr.evaluation.scenario_summary import (
+    policy_scenario_summaries,
+)
 
 from swerve_drive_amr.training.artifacts import (
     resolve_manifest_artifacts,
@@ -893,6 +896,24 @@ def main():
             )
         )
 
+    policy_results = {
+        "untrained": untrained_results,
+        "random": random_results,
+        "path_preview": path_preview_results,
+    }
+
+    if trained_results:
+        policy_results["trained"] = (
+            trained_results
+        )
+
+    scenario_summaries = (
+        policy_scenario_summaries(
+            policy_results,
+            summarize_results,
+        )
+    )
+
     summary_values = evaluation_summary(
         policy_summaries=policy_summaries,
         seed_start=arguments.seed_start,
@@ -901,6 +922,9 @@ def main():
         ),
         package_experiment=(
             package_experiment
+        ),
+        scenario_summaries=(
+            scenario_summaries
         ),
     )
     summary_path = write_evaluation_summary(
