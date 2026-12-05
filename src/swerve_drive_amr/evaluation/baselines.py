@@ -91,6 +91,55 @@ def create_random_environment():
     return environment
 
 
+def create_trained_policy(
+    model_path,
+    normalization_path,
+    seed,
+    device,
+):
+    """Load a trained policy and normalization state."""
+
+    model_path = Path(
+        model_path
+    ).resolve()
+    normalization_path = Path(
+        normalization_path
+    ).resolve()
+
+    if not model_path.is_file():
+        raise FileNotFoundError(
+            f"Model file is missing: {model_path}"
+        )
+
+    if not normalization_path.is_file():
+        raise FileNotFoundError(
+            "Normalization file is missing: "
+            f"{normalization_path}"
+        )
+
+    raw_environment = DummyVecEnv(
+        [
+            make_environment,
+        ]
+    )
+    raw_environment.seed(seed)
+
+    environment = VecNormalize.load(
+        str(normalization_path),
+        raw_environment,
+    )
+    environment.training = False
+    environment.norm_reward = False
+
+    model = PPO.load(
+        str(model_path),
+        env=environment,
+        device=device,
+    )
+
+    return model, environment
+
+
 def evaluate_episode(
     policy_type,
     seed,
@@ -484,6 +533,16 @@ def parse_arguments():
         default="cpu",
     )
     parser.add_argument(
+        "--trained-model",
+        type=Path,
+        default=None,
+    )
+    parser.add_argument(
+        "--normalization-state",
+        type=Path,
+        default=None,
+    )
+    parser.add_argument(
         "--output-directory",
         type=Path,
         default=(
@@ -506,6 +565,27 @@ def main():
             "episodes must be greater than zero"
         )
 
+    trained_paths = (
+        arguments.trained_model,
+        arguments.normalization_state,
+    )
+
+    if (
+        any(
+            value is not None
+            for value in trained_paths
+        )
+        and not all(
+            value is not None
+            for value in trained_paths
+        )
+    ):
+        raise ValueError(
+            "--trained-model and "
+            "--normalization-state must be "
+            "provided together"
+        )
+
     untrained_model, untrained_environment = (
         create_untrained_policy(
             seed=0,
@@ -522,9 +602,26 @@ def main():
         PathPreviewController()
     )
 
+    trained_model = None
+    trained_environment = None
+
+    if arguments.trained_model is not None:
+        (
+            trained_model,
+            trained_environment,
+        ) = create_trained_policy(
+            model_path=arguments.trained_model,
+            normalization_path=(
+                arguments.normalization_state
+            ),
+            seed=arguments.seed_start,
+            device=arguments.device,
+        )
+
     untrained_results = []
     random_results = []
     path_preview_results = []
+    trained_results = []
 
     try:
         for episode_index in range(
@@ -548,8 +645,6 @@ def main():
             untrained_results.append(
                 untrained_result
             )
-
-            random_environment.seed(seed)
 
             random_result = evaluate_episode(
                 policy_type="random",
@@ -578,6 +673,32 @@ def main():
                 path_preview_result
             )
 
+            trained_success = "not_run"
+            trained_collision = "not_run"
+
+            if trained_model is not None:
+                trained_result = (
+                    evaluate_episode(
+                        policy_type="trained",
+                        seed=seed,
+                        deterministic_model=(
+                            trained_model
+                        ),
+                        vector_environment=(
+                            trained_environment
+                        ),
+                    )
+                )
+                trained_results.append(
+                    trained_result
+                )
+                trained_success = (
+                    trained_result.success
+                )
+                trained_collision = (
+                    trained_result.collision
+                )
+
             print(
                 f"episode={episode_index + 1:03d} "
                 f"seed={seed} "
@@ -592,13 +713,19 @@ def main():
                 f"path_preview_success="
                 f"{path_preview_result.success} "
                 f"path_preview_collision="
-                f"{path_preview_result.collision}"
+                f"{path_preview_result.collision} "
+                f"trained_success="
+                f"{trained_success} "
+                f"trained_collision="
+                f"{trained_collision}"
             )
-
     finally:
         untrained_environment.close()
         random_environment.close()
         path_preview_environment.close()
+
+        if trained_environment is not None:
+            trained_environment.close()
 
     output_directory = (
         arguments.output_directory.resolve()
@@ -620,31 +747,51 @@ def main():
         path_preview_results,
     )
 
-    untrained_summary = summarize_results(
-        untrained_results
-    )
-    random_summary = summarize_results(
-        random_results
-    )
-    path_preview_summary = (
-        summarize_results(
-            path_preview_results
+    if trained_results:
+        write_results(
+            output_directory
+            / "trained_policy.csv",
+            trained_results,
         )
+
+    summaries = (
+        (
+            "Untrained policy summary",
+            summarize_results(
+                untrained_results
+            ),
+        ),
+        (
+            "Random policy summary",
+            summarize_results(
+                random_results
+            ),
+        ),
+        (
+            "Path-preview controller summary",
+            summarize_results(
+                path_preview_results
+            ),
+        ),
     )
 
-    print("\nUntrained policy summary")
-    for key, value in untrained_summary.items():
-        print(f"{key}={value}")
+    for title, summary in summaries:
+        print(f"\n{title}")
 
-    print("\nRandom policy summary")
-    for key, value in random_summary.items():
-        print(f"{key}={value}")
+        for key, value in summary.items():
+            print(f"{key}={value}")
 
-    print("\nPath-preview controller summary")
-    for key, value in (
-        path_preview_summary.items()
-    ):
-        print(f"{key}={value}")
+    if trained_results:
+        print("\nTrained policy summary")
+
+        trained_summary = summarize_results(
+            trained_results
+        )
+
+        for key, value in (
+            trained_summary.items()
+        ):
+            print(f"{key}={value}")
 
     print(
         "\nResults written to "
