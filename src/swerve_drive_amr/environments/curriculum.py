@@ -15,7 +15,7 @@
 import mujoco
 import numpy as np
 
-from rl_amr_sim.envs.amr_navigation_env import (
+from swerve_drive_amr.environments.base import (
     AMRNavigationEnv,
 )
 from swerve_drive_amr.paths.reference import (

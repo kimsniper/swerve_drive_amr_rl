@@ -14,6 +14,8 @@
 
 from pathlib import Path
 
+from swerve_drive_amr.assets.resources import get_mujoco_model_path
+
 import gymnasium as gym
 from gymnasium import spaces
 import mujoco
@@ -42,15 +44,14 @@ class AMRNavigationEnv(gym.Env):
     ):
         super().__init__()
 
-        project_root = Path(__file__).resolve().parents[2]
-
         if model_path is None:
-            model_path = (
-                project_root
-                / "rl_amr_description"
-                / "mujoco"
-                / "amr.xml"
+            model_path = get_mujoco_model_path(
+                "amr.xml"
             )
+        else:
+            model_path = Path(model_path).resolve()
+
+        self.model_path = model_path
 
         self.model = mujoco.MjModel.from_xml_path(
             str(model_path)

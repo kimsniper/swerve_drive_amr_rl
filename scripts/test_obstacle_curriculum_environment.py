@@ -28,7 +28,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
 
-from rl_amr_sim.envs.obstacle_curriculum_amr_navigation_env import (
+from swerve_drive_amr.environments.obstacle_curriculum import (
     ObstacleCurriculumAMRNavigationEnv,
 )
 

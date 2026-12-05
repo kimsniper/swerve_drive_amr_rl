@@ -18,6 +18,8 @@ import sys
 import mujoco
 import numpy as np
 
+from swerve_drive_amr.assets.resources import get_mujoco_model_path
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -30,11 +32,8 @@ from swerve_drive_amr.simulation.swerve_kinematics import (
 )
 
 
-MODEL_PATH = (
-    PROJECT_ROOT
-    / "rl_amr_description"
-    / "mujoco"
-    / "amr.xml"
+MODEL_PATH = get_mujoco_model_path(
+    "amr.xml"
 )
 
 STEERING_SETTLE_TIME = 1.0

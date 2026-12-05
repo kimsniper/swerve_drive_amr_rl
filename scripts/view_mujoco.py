@@ -15,8 +15,15 @@
 import mujoco
 import mujoco.viewer
 
+
+from swerve_drive_amr.assets.resources import get_mujoco_model_path
+
 model = mujoco.MjModel.from_xml_path(
-    "rl_amr_description/mujoco/mapping_world.xml"
+    str(
+        get_mujoco_model_path(
+            "mapping_world.xml"
+        )
+    )
 )
 
 data = mujoco.MjData(model)

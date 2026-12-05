@@ -14,7 +14,7 @@
 
 import mujoco
 
-from rl_amr_sim.envs.temporary_obstacle_amr_navigation_env import TemporaryObstacleAMRNavigationEnv
+from swerve_drive_amr.environments.temporary_obstacle import TemporaryObstacleAMRNavigationEnv
 
 
 class DynamicObstacleAMRNavigationEnv(

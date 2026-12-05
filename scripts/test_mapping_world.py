@@ -19,6 +19,8 @@ import xml.etree.ElementTree as ET
 import mujoco
 import numpy as np
 
+from swerve_drive_amr.assets.resources import get_mujoco_model_path
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,11 +34,8 @@ GAZEBO_WORLD = (
     / "mapping.world"
 )
 
-MUJOCO_WORLD = (
-    PROJECT_ROOT
-    / "rl_amr_description"
-    / "mujoco"
-    / "mapping_world.xml"
+MUJOCO_WORLD = get_mujoco_model_path(
+    "mapping_world.xml"
 )
 
 EXPECTED_GEOMETRY = {

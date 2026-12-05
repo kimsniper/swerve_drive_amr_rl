@@ -25,7 +25,7 @@ The repository includes:
 
 The Gazebo-equivalent MuJoCo world is:
 
-`rl_amr_description/mujoco/mapping_world.xml`
+`src/swerve_drive_amr/assets/mujoco/mapping_world.xml`
 
 It contains four enclosing walls, two box obstacles, and one cylindrical obstacle from the ROS 2 Gazebo mapping world.
 

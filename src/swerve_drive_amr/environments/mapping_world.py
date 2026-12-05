@@ -12,13 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from pathlib import Path
+from swerve_drive_amr.assets.resources import get_mujoco_model_path
 
 from gymnasium import spaces
 import mujoco
 import numpy as np
 
-from rl_amr_sim.envs.amr_navigation_env import (
+from swerve_drive_amr.environments.base import (
     AMRNavigationEnv,
 )
 
@@ -55,12 +55,8 @@ class MappingWorldAMRNavigationEnv(
                 "obstacle_sector_count must be greater than zero"
             )
 
-        project_root = Path(__file__).resolve().parents[2]
-        model_path = (
-            project_root
-            / "rl_amr_description"
-            / "mujoco"
-            / "mapping_world.xml"
+        model_path = get_mujoco_model_path(
+            "mapping_world.xml"
         )
 
         if reference_path is None:

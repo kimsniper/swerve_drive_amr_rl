@@ -16,13 +16,11 @@ from pathlib import Path
 
 import mujoco
 
+from swerve_drive_amr.assets.resources import get_mujoco_model_path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-MODEL_PATH = (
-    PROJECT_ROOT
-    / "rl_amr_description"
-    / "mujoco"
-    / "amr.xml"
+
+MODEL_PATH = get_mujoco_model_path(
+    "amr.xml"
 )
 
 model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))

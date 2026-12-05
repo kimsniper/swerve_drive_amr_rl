@@ -19,10 +19,10 @@ from swerve_drive_amr.paths.reference import (
     ReferencePath,
 )
 
-from rl_amr_sim.envs.curriculum_amr_navigation_env import (
+from swerve_drive_amr.environments.curriculum import (
     CurriculumAMRNavigationEnv,
 )
-from rl_amr_sim.envs.obstacle_amr_navigation_env import (
+from swerve_drive_amr.environments.obstacle import (
     ObstacleAMRNavigationEnv,
 )
 

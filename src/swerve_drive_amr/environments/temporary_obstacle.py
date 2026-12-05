@@ -14,7 +14,7 @@
 
 import mujoco
 
-from rl_amr_sim.envs.obstacle_amr_navigation_env import ObstacleAMRNavigationEnv
+from swerve_drive_amr.environments.obstacle import ObstacleAMRNavigationEnv
 from swerve_drive_amr.paths.reference import ReferencePath
 
 
