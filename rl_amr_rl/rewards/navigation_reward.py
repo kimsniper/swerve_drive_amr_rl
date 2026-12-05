@@ -19,19 +19,49 @@ class NavigationReward:
 
     def __init__(
         self,
-        path_progress_weight=10.0,
+        path_progress_weight=30.0,
+        path_regression_weight=30.0,
+        minimum_path_progress=0.001,
+        progress_shortfall_weight=0.1,
         path_error_weight=1.0,
         heading_error_weight=0.2,
         action_change_weight=0.01,
-        time_penalty=0.001,
+        time_penalty=0.01,
         goal_reward=100.0,
-        goal_distance_progress_weight=5.0,
+        goal_distance_progress_weight=10.0,
         goal_heading_alignment_weight=0.05,
         goal_alignment_distance=0.70,
     ):
 
-        self.path_progress_weight = (
+        if path_regression_weight < 0.0:
+            raise ValueError(
+                "path_regression_weight must be "
+                "non-negative"
+            )
+
+        if minimum_path_progress < 0.0:
+            raise ValueError(
+                "minimum_path_progress must be "
+                "non-negative"
+            )
+
+        if progress_shortfall_weight < 0.0:
+            raise ValueError(
+                "progress_shortfall_weight must be "
+                "non-negative"
+            )
+
+        self.path_progress_weight = float(
             path_progress_weight
+        )
+        self.path_regression_weight = float(
+            path_regression_weight
+        )
+        self.minimum_path_progress = float(
+            minimum_path_progress
+        )
+        self.progress_shortfall_weight = float(
+            progress_shortfall_weight
         )
 
         self.path_error_weight = (
@@ -86,9 +116,30 @@ class NavigationReward:
             )
         )
 
+        positive_path_progress = max(
+            float(path_progress),
+            0.0,
+        )
+        negative_path_progress = max(
+            -float(path_progress),
+            0.0,
+        )
+
         path_progress_reward = (
             self.path_progress_weight
-            * path_progress
+            * positive_path_progress
+        )
+        path_regression_penalty = (
+            self.path_regression_weight
+            * negative_path_progress
+        )
+        progress_shortfall_penalty = (
+            self.progress_shortfall_weight
+            * max(
+                self.minimum_path_progress
+                - float(path_progress),
+                0.0,
+            )
         )
 
         path_error_penalty = (
@@ -146,6 +197,8 @@ class NavigationReward:
 
         reward = (
             path_progress_reward
+            - path_regression_penalty
+            - progress_shortfall_penalty
             - path_error_penalty
             - heading_error_penalty
             - action_change_penalty
@@ -158,6 +211,12 @@ class NavigationReward:
         components = {
             "path_progress_reward": (
                 path_progress_reward
+            ),
+            "path_regression_penalty": (
+                path_regression_penalty
+            ),
+            "progress_shortfall_penalty": (
+                progress_shortfall_penalty
             ),
             "path_error_penalty": (
                 path_error_penalty

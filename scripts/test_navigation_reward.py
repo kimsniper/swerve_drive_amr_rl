@@ -141,6 +141,8 @@ def test_path_error_penalty(env):
             - info["action_change_penalty"]
             - info["time_penalty"]
             + info["path_progress_reward"]
+            - info["path_regression_penalty"]
+            - info["progress_shortfall_penalty"]
             + info[
                 "goal_distance_progress_reward"
             ]
@@ -319,10 +321,25 @@ def test_goal_distance_progress_reward(env):
         == 0.0
     )
 
+    expected_shortfall = (
+        env.navigation_reward
+        .progress_shortfall_weight
+        * env.navigation_reward
+        .minimum_path_progress
+    )
+
+    assert abs(
+        components[
+            "progress_shortfall_penalty"
+        ]
+        - expected_shortfall
+    ) < 1e-9
+
     assert abs(
         reward
         - (
             expected
+            - expected_shortfall
             - env.navigation_reward.time_penalty
         )
     ) < 1e-9
@@ -472,9 +489,24 @@ def test_far_goal_alignment_is_inactive(env):
         == 0.0
     )
 
+    expected_shortfall = (
+        env.navigation_reward
+        .progress_shortfall_weight
+        * env.navigation_reward
+        .minimum_path_progress
+    )
+
+    assert abs(
+        components[
+            "progress_shortfall_penalty"
+        ]
+        - expected_shortfall
+    ) < 1e-9
+
     assert abs(
         reward
         + env.navigation_reward.time_penalty
+        + expected_shortfall
     ) < 1e-9
 
     print(
@@ -512,6 +544,145 @@ def test_goal_alignment_distance_validation():
     print(
         "Goal-alignment distance validation passed"
     )
+
+
+def test_path_regression_penalty(env):
+
+    reward, components = (
+        env.navigation_reward.compute(
+            path_progress=-0.01,
+            path_error=0.0,
+            heading_error=0.0,
+            action=np.zeros(
+                3,
+                dtype=np.float32,
+            ),
+            previous_action=np.zeros(
+                3,
+                dtype=np.float32,
+            ),
+            goal_reached=False,
+            goal_distance_progress=0.0,
+            distance_to_goal=1.0,
+            goal_heading_error=0.0,
+        )
+    )
+
+    expected_regression = (
+        env.navigation_reward
+        .path_regression_weight
+        * 0.01
+    )
+    expected_shortfall = (
+        env.navigation_reward
+        .progress_shortfall_weight
+        * (
+            env.navigation_reward
+            .minimum_path_progress
+            + 0.01
+        )
+    )
+
+    assert (
+        components["path_progress_reward"]
+        == 0.0
+    )
+    assert abs(
+        components["path_regression_penalty"]
+        - expected_regression
+    ) < 1e-9
+    assert abs(
+        components[
+            "progress_shortfall_penalty"
+        ]
+        - expected_shortfall
+    ) < 1e-9
+    assert reward < 0.0
+
+    print("Path-regression penalty test passed")
+
+
+def test_progress_shortfall_penalty(env):
+
+    zero_reward, zero_components = (
+        env.navigation_reward.compute(
+            path_progress=0.0,
+            path_error=0.0,
+            heading_error=0.0,
+            action=np.zeros(
+                3,
+                dtype=np.float32,
+            ),
+            previous_action=np.zeros(
+                3,
+                dtype=np.float32,
+            ),
+            goal_reached=False,
+            goal_distance_progress=0.0,
+            distance_to_goal=1.0,
+            goal_heading_error=0.0,
+        )
+    )
+
+    useful_reward, useful_components = (
+        env.navigation_reward.compute(
+            path_progress=0.002,
+            path_error=0.0,
+            heading_error=0.0,
+            action=np.zeros(
+                3,
+                dtype=np.float32,
+            ),
+            previous_action=np.zeros(
+                3,
+                dtype=np.float32,
+            ),
+            goal_reached=False,
+            goal_distance_progress=0.002,
+            distance_to_goal=1.0,
+            goal_heading_error=0.0,
+        )
+    )
+
+    expected_zero_shortfall = (
+        env.navigation_reward
+        .progress_shortfall_weight
+        * env.navigation_reward
+        .minimum_path_progress
+    )
+
+    assert abs(
+        zero_components[
+            "progress_shortfall_penalty"
+        ]
+        - expected_zero_shortfall
+    ) < 1e-9
+    assert (
+        useful_components[
+            "progress_shortfall_penalty"
+        ]
+        == 0.0
+    )
+    assert useful_reward > zero_reward
+
+    print("Progress-shortfall penalty test passed")
+
+
+def test_reward_candidate_defaults(env):
+
+    reward_model = env.navigation_reward
+
+    assert reward_model.path_progress_weight == 30.0
+    assert reward_model.path_regression_weight == 30.0
+    assert reward_model.minimum_path_progress == 0.001
+    assert reward_model.progress_shortfall_weight == 0.1
+    assert reward_model.time_penalty == 0.01
+    assert (
+        reward_model.goal_distance_progress_weight
+        == 10.0
+    )
+
+    print("Measured reward defaults test passed")
 
 def main():
 
@@ -566,6 +737,18 @@ def main():
     )
 
     test_goal_alignment_distance_validation()
+
+    test_path_regression_penalty(
+        env
+    )
+
+    test_progress_shortfall_penalty(
+        env
+    )
+
+    test_reward_candidate_defaults(
+        env
+    )
 
     env.close()
 
