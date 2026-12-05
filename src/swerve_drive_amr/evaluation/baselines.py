@@ -30,6 +30,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 from swerve_drive_amr.controllers import (
     PathPreviewController,
+    RandomController,
 )
 from swerve_drive_amr.controllers.base import (
     Controller,
@@ -134,8 +135,18 @@ def evaluate_episode(
     vector_environment.seed(seed)
     observation = vector_environment.reset()
 
-    if controller is not None:
-        controller.reset()
+    episode_controller = controller
+
+    if (
+        episode_controller is None
+        and policy_type == "random"
+    ):
+        episode_controller = RandomController(
+            seed=seed
+        )
+
+    if episode_controller is not None:
+        episode_controller.reset()
 
     raw_environment = (
         vector_environment.envs[0].unwrapped
@@ -169,20 +180,12 @@ def evaluate_episode(
     step_count = 0
 
     while not bool(done[0]):
-        if controller is not None:
+        if episode_controller is not None:
             action = np.array(
                 [
-                    controller.act(
+                    episode_controller.act(
                         observation[0]
                     )
-                ],
-                dtype=np.float32,
-            )
-        elif policy_type == "random":
-            action = np.array(
-                [
-                    vector_environment
-                    .action_space.sample()
                 ],
                 dtype=np.float32,
             )
