@@ -41,15 +41,15 @@ The policy action is `[vx, vy, wz]`, normalized to `[-1, 1]` and scaled to:
 
 Core validation scripts include:
 
-- `scripts/test_mujoco.py`
-- `scripts/test_swerve_kinematics.py`
-- `scripts/test_swerve_motion.py`
-- `scripts/test_swerve_environment.py`
-- `scripts/test_navigation_reward.py`
-- `scripts/test_curriculum_environment.py`
-- `scripts/test_mapping_world.py`
-- `scripts/test_swerve_training_pipeline.py`
-- `scripts/test_swerve_policy_evaluation.py`
+- `tests/smoke/test_mujoco.py`
+- `tests/unit/test_swerve_kinematics.py`
+- `tests/integration/test_swerve_motion.py`
+- `tests/integration/test_swerve_environment.py`
+- `tests/unit/test_navigation_reward.py`
+- `tests/integration/test_curriculum_environment.py`
+- `tests/integration/test_mapping_world.py`
+- `tests/smoke/test_swerve_training_pipeline.py`
+- `tests/smoke/test_swerve_policy_evaluation.py`
 
 ## Training
 
