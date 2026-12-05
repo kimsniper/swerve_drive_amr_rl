@@ -167,10 +167,18 @@ assert np.isclose(
 )
 expected_collision_reward = (
     collision_info["path_progress_reward"]
+    - collision_info["path_regression_penalty"]
+    - collision_info["progress_shortfall_penalty"]
     - collision_info["path_error_penalty"]
     - collision_info["heading_error_penalty"]
     - collision_info["action_change_penalty"]
     - collision_info["time_penalty"]
+    + collision_info[
+        "goal_distance_progress_reward"
+    ]
+    + collision_info[
+        "goal_heading_alignment_reward"
+    ]
     + collision_info["goal_bonus"]
     + collision_info["collision_penalty"]
 )
