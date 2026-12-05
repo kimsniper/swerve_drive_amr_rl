@@ -22,7 +22,6 @@ from stable_baselines3.common.callbacks import (
 )
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import (
-    DummyVecEnv,
     VecNormalize,
 )
 
@@ -49,6 +48,11 @@ from swerve_drive_amr.training.evaluation import (
 from swerve_drive_amr.training.promotion import (
     PerformanceCurriculumCallback,
 )
+from swerve_drive_amr.training.vectorization import (
+    callback_frequency,
+    create_raw_vector_environment,
+    validate_num_environments,
+)
 
 
 DEFAULT_TOTAL_TIMESTEPS = 1_000_000
@@ -62,18 +66,21 @@ def make_environment():
     )
 
 
-def create_vector_environment(seed=None):
-    vector_environment = DummyVecEnv(
-        [
-            make_environment,
-        ]
+def create_vector_environment(
+    seed=None,
+    num_environments=1,
+    start_method="forkserver",
+):
+    raw_environment = (
+        create_raw_vector_environment(
+            num_environments=num_environments,
+            seed=seed,
+            start_method=start_method,
+        )
     )
 
-    if seed is not None:
-        vector_environment.seed(seed)
-
     return VecNormalize(
-        vector_environment,
+        raw_environment,
         norm_obs=True,
         norm_reward=True,
         clip_obs=10.0,
@@ -123,6 +130,8 @@ def load_training_state(
     normalization_path,
     seed,
     device,
+    num_environments=1,
+    start_method="forkserver",
 ):
     """Load model and normalization state for resumed training."""
 
@@ -145,7 +154,9 @@ def load_training_state(
         )
 
     raw_wrapper = create_vector_environment(
-        seed=seed
+        seed=seed,
+        num_environments=num_environments,
+        start_method=start_method,
     )
     raw_environment = raw_wrapper.venv
 
@@ -197,6 +208,20 @@ def parse_arguments():
         "--seed",
         type=int,
         default=DEFAULT_SEED,
+    )
+    parser.add_argument(
+        "--num-environments",
+        type=int,
+        default=1,
+    )
+    parser.add_argument(
+        "--start-method",
+        choices=(
+            "forkserver",
+            "spawn",
+            "fork",
+        ),
+        default="forkserver",
     )
     parser.add_argument(
         "--device",
@@ -281,6 +306,9 @@ def validate_arguments(arguments):
         raise ValueError(
             "checkpoint_frequency must be greater than zero"
         )
+    validate_num_environments(
+        arguments.num_environments
+    )
 
     if (
         arguments.promotion_consecutive_evaluations
@@ -367,6 +395,36 @@ def main():
     )
 
     if arguments.resume_latest:
+        manifest_path = (
+            output_directory
+            / "training_manifest.json"
+        )
+
+        if manifest_path.is_file():
+            existing_manifest = (
+                read_training_manifest(
+                    output_directory
+                )
+            )
+
+            if (
+                existing_manifest.num_environments
+                != arguments.num_environments
+            ):
+                raise ValueError(
+                    "Resume num_environments does not "
+                    "match the training manifest"
+                )
+
+            if (
+                existing_manifest.start_method
+                != arguments.start_method
+            ):
+                raise ValueError(
+                    "Resume start_method does not "
+                    "match the training manifest"
+                )
+
         latest_pair = latest_checkpoint_pair(
             checkpoint_directory,
             "swerve_obstacle_curriculum_ppo",
@@ -395,11 +453,23 @@ def main():
             ),
             seed=arguments.seed,
             device=arguments.device,
+            num_environments=(
+                arguments.num_environments
+            ),
+            start_method=(
+                arguments.start_method
+            ),
         )
     else:
         vector_environment = (
             create_vector_environment(
-                seed=arguments.seed
+                seed=arguments.seed,
+                num_environments=(
+                    arguments.num_environments
+                ),
+                start_method=(
+                    arguments.start_method
+                ),
             )
         )
         model = None
@@ -407,7 +477,10 @@ def main():
     try:
         observation = vector_environment.reset()
 
-        if observation.shape != (1, 51):
+        if observation.shape != (
+            arguments.num_environments,
+            51,
+        ):
             raise RuntimeError(
                 "Unexpected vector observation shape: "
                 f"{observation.shape}"
@@ -431,9 +504,22 @@ def main():
                 device=arguments.device,
             )
 
+        checkpoint_callback_frequency = (
+            callback_frequency(
+                arguments.checkpoint_frequency,
+                arguments.num_environments,
+            )
+        )
+        evaluation_callback_frequency = (
+            callback_frequency(
+                arguments.evaluation_frequency,
+                arguments.num_environments,
+            )
+        )
+
         checkpoint_callback = CheckpointCallback(
             save_freq=(
-                arguments.checkpoint_frequency
+                checkpoint_callback_frequency
             ),
             save_path=str(
                 checkpoint_directory
@@ -525,8 +611,7 @@ def main():
                     evaluation_environment
                 ),
                 evaluation_frequency=(
-                    arguments
-                    .evaluation_frequency
+                    evaluation_callback_frequency
                 ),
                 evaluation_episodes=(
                     arguments
@@ -581,6 +666,22 @@ def main():
         print(
             f"starting_timesteps="
             f"{model.num_timesteps}"
+        )
+        print(
+            f"num_environments="
+            f"{arguments.num_environments}"
+        )
+        print(
+            f"start_method="
+            f"{arguments.start_method}"
+        )
+        print(
+            "checkpoint_callback_frequency="
+            f"{checkpoint_callback_frequency}"
+        )
+        print(
+            "evaluation_callback_frequency="
+            f"{evaluation_callback_frequency}"
         )
         print(
             f"curriculum_mode="
@@ -722,6 +823,12 @@ def main():
                 is not None
                 else curriculum_callback
                 .current_stage
+            ),
+            num_environments=(
+                arguments.num_environments
+            ),
+            start_method=(
+                arguments.start_method
             ),
         )
         manifest_path = write_training_manifest(

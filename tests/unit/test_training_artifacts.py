@@ -138,6 +138,8 @@ manifest = TrainingManifest(
     ),
     curriculum_mode="performance",
     curriculum_stage="simple_bypass",
+    num_environments=4,
+    start_method="spawn",
 )
 
 manifest_path = write_training_manifest(
@@ -157,6 +159,15 @@ assert manifest_values["seed"] == 100
 assert (
     manifest_values["total_timesteps"]
     == 4096
+)
+
+assert (
+    manifest_values["num_environments"]
+    == 4
+)
+assert (
+    manifest_values["start_method"]
+    == "spawn"
 )
 
 loaded_manifest = read_training_manifest(

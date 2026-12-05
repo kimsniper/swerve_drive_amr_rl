@@ -77,6 +77,8 @@ class TrainingManifest:
     best_normalization_path: str | None = None
     curriculum_mode: str = "timesteps"
     curriculum_stage: str | None = None
+    num_environments: int = 1
+    start_method: str = "forkserver"
 
     def __post_init__(self):
         if self.total_timesteps <= 0:
@@ -108,6 +110,21 @@ class TrainingManifest:
             raise ValueError(
                 "latest_checkpoint_steps must be "
                 "greater than zero"
+            )
+
+        if self.num_environments <= 0:
+            raise ValueError(
+                "num_environments must be greater than zero"
+            )
+
+        if self.start_method not in {
+            "forkserver",
+            "spawn",
+            "fork",
+        }:
+            raise ValueError(
+                "start_method must be forkserver, "
+                "spawn, or fork"
             )
 
         if self.curriculum_mode not in {

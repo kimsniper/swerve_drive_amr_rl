@@ -107,3 +107,23 @@ count. The final stage never promotes further.
 Performance mode applies the same stage to training and evaluation
 environments. The current stage is written to `training_manifest.json`
 and restored when training resumes from the run directory.
+
+## Parallel training environments
+
+Use multiple environment workers with:
+
+    --num-environments 4
+    --start-method forkserver
+
+A single worker remains the default. Multiple workers use a subprocess
+vector environment with deterministic worker seeds derived from the
+base seed. Worker zero receives the base seed, and each later worker
+receives the next integer seed.
+
+Checkpoint and evaluation intervals are specified in aggregate
+environment timesteps. The trainer converts those intervals to callback
+calls according to the worker count.
+
+The training manifest records `num_environments` and `start_method`.
+When `--resume-latest` is used, both values must match the existing run.
+Keep the same worker configuration when resuming a parallel run.

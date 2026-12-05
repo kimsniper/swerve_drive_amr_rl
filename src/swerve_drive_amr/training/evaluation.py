@@ -281,7 +281,7 @@ class TrainingEvaluationCallback(BaseCallback):
 
     def _on_step(self):
         if (
-            self.num_timesteps
+            self.n_calls
             % self.evaluation_frequency
             != 0
         ):
