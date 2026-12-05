@@ -28,6 +28,9 @@ from stable_baselines3.common.vec_env import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
+from swerve_drive_amr.controllers.base import (
+    Controller,
+)
 from swerve_drive_amr.training.train_swerve_obstacle_curriculum_ppo import (
     create_model,
     create_vector_environment,
@@ -90,14 +93,46 @@ def evaluate_episode(
     deterministic_model=None,
     vector_environment=None,
     random_generator=None,
+    controller=None,
 ):
     if vector_environment is None:
         raise ValueError(
             "vector_environment is required"
         )
 
+    if (
+        controller is not None
+        and not isinstance(controller, Controller)
+    ):
+        raise TypeError(
+            "controller must implement the "
+            "Controller interface"
+        )
+
+    if (
+        controller is not None
+        and deterministic_model is not None
+    ):
+        raise ValueError(
+            "controller and deterministic_model "
+            "cannot both be provided"
+        )
+
+    if (
+        controller is None
+        and policy_type != "random"
+        and deterministic_model is None
+    ):
+        raise ValueError(
+            "A controller or deterministic model "
+            "is required"
+        )
+
     vector_environment.seed(seed)
     observation = vector_environment.reset()
+
+    if controller is not None:
+        controller.reset()
 
     raw_environment = (
         vector_environment.envs[0].unwrapped
@@ -131,7 +166,16 @@ def evaluate_episode(
     step_count = 0
 
     while not bool(done[0]):
-        if policy_type == "random":
+        if controller is not None:
+            action = np.array(
+                [
+                    controller.act(
+                        observation[0]
+                    )
+                ],
+                dtype=np.float32,
+            )
+        elif policy_type == "random":
             action = np.array(
                 [
                     vector_environment
