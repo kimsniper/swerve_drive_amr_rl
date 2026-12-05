@@ -10,6 +10,12 @@ from swerve_drive_amr.training.artifacts import (
     write_training_manifest,
 )
 
+from swerve_drive_amr.training.evaluation import (
+    EvaluationMetrics,
+    TrainingEvaluationCallback,
+    evaluate_deterministic_policy,
+    evaluation_score,
+)
 from swerve_drive_amr.training.profile_runner import (
     create_model,
     create_vector_environment,
@@ -25,6 +31,8 @@ from swerve_drive_amr.training.profiles import (
 
 __all__ = [
     "ArtifactPair",
+    "EvaluationMetrics",
+    "TrainingEvaluationCallback",
     "TrainingManifest",
     "TRAINING_PROFILES",
     "TrainingProfile",
@@ -34,6 +42,8 @@ __all__ = [
     "make_environment",
     "run_training_profile",
     "discover_checkpoint_pairs",
+    "evaluate_deterministic_policy",
+    "evaluation_score",
     "latest_checkpoint_pair",
     "read_training_manifest",
     "resolve_manifest_artifacts",

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import (
+    CallbackList,
     CheckpointCallback,
 )
 from stable_baselines3.common.monitor import Monitor
@@ -36,6 +37,10 @@ from swerve_drive_amr.training.artifacts import (
     TrainingManifest,
     latest_checkpoint_pair,
     write_training_manifest,
+)
+
+from swerve_drive_amr.training.evaluation import (
+    TrainingEvaluationCallback,
 )
 
 
@@ -214,6 +219,21 @@ def parse_arguments():
         default=None,
     )
     parser.add_argument(
+        "--evaluation-frequency",
+        type=int,
+        default=100_000,
+    )
+    parser.add_argument(
+        "--evaluation-episodes",
+        type=int,
+        default=10,
+    )
+    parser.add_argument(
+        "--evaluation-seed-start",
+        type=int,
+        default=10_000,
+    )
+    parser.add_argument(
         "--log-directory",
         type=Path,
         default=(
@@ -235,6 +255,16 @@ def validate_arguments(arguments):
     if arguments.checkpoint_frequency <= 0:
         raise ValueError(
             "checkpoint_frequency must be greater than zero"
+        )
+
+    if arguments.evaluation_frequency <= 0:
+        raise ValueError(
+            "evaluation_frequency must be greater than zero"
+        )
+
+    if arguments.evaluation_episodes <= 0:
+        raise ValueError(
+            "evaluation_episodes must be greater than zero"
         )
     resume_paths = (
         arguments.resume_model,
@@ -376,6 +406,47 @@ def main():
             save_vecnormalize=True,
         )
 
+        evaluation_environment = (
+            create_vector_environment(
+                seed=(
+                    arguments
+                    .evaluation_seed_start
+                )
+            )
+        )
+        evaluation_environment.training = False
+        evaluation_environment.norm_reward = False
+
+        evaluation_callback = (
+            TrainingEvaluationCallback(
+                evaluation_environment=(
+                    evaluation_environment
+                ),
+                evaluation_frequency=(
+                    arguments
+                    .evaluation_frequency
+                ),
+                evaluation_episodes=(
+                    arguments
+                    .evaluation_episodes
+                ),
+                seed_start=(
+                    arguments
+                    .evaluation_seed_start
+                ),
+                output_directory=(
+                    output_directory
+                    / "evaluation"
+                ),
+            )
+        )
+        callbacks = CallbackList(
+            [
+                checkpoint_callback,
+                evaluation_callback,
+            ]
+        )
+
         print(
             "Starting swerve obstacle curriculum "
             "PPO training"
@@ -405,12 +476,20 @@ def main():
             f"starting_timesteps="
             f"{model.num_timesteps}"
         )
+        print(
+            f"evaluation_frequency="
+            f"{arguments.evaluation_frequency}"
+        )
+        print(
+            f"evaluation_episodes="
+            f"{arguments.evaluation_episodes}"
+        )
 
         model.learn(
             total_timesteps=(
                 arguments.total_timesteps
             ),
-            callback=checkpoint_callback,
+            callback=callbacks,
             tb_log_name="training",
             reset_num_timesteps=(
                 not resumed_training
@@ -478,6 +557,43 @@ def main():
                 if latest_pair is not None
                 else None
             ),
+            evaluation_history_path=(
+                str(
+                    evaluation_callback
+                    .history_path
+                    .relative_to(
+                        output_directory
+                    )
+                )
+                if evaluation_callback
+                .history_path.is_file()
+                else None
+            ),
+            best_model_path=(
+                str(
+                    Path(
+                        f"{evaluation_callback.best_model_path}.zip"
+                    ).relative_to(
+                        output_directory
+                    )
+                )
+                if Path(
+                    f"{evaluation_callback.best_model_path}.zip"
+                ).is_file()
+                else None
+            ),
+            best_normalization_path=(
+                str(
+                    evaluation_callback
+                    .best_normalization_path
+                    .relative_to(
+                        output_directory
+                    )
+                )
+                if evaluation_callback
+                .best_normalization_path.is_file()
+                else None
+            ),
         )
         manifest_path = write_training_manifest(
             output_directory,
@@ -500,6 +616,9 @@ def main():
         )
 
     finally:
+        if "evaluation_callback" in locals():
+            evaluation_callback.close()
+
         vector_environment.close()
 
         if raw_wrapper is not None:

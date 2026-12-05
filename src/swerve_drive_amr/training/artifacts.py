@@ -72,6 +72,9 @@ class TrainingManifest:
     latest_checkpoint_model: str | None
     latest_checkpoint_normalization: str | None
     latest_checkpoint_steps: int | None
+    evaluation_history_path: str | None = None
+    best_model_path: str | None = None
+    best_normalization_path: str | None = None
 
     def __post_init__(self):
         if self.total_timesteps <= 0:
@@ -103,6 +106,24 @@ class TrainingManifest:
             raise ValueError(
                 "latest_checkpoint_steps must be "
                 "greater than zero"
+            )
+
+        best_values = (
+            self.best_model_path,
+            self.best_normalization_path,
+        )
+        best_populated = [
+            value is not None
+            for value in best_values
+        ]
+
+        if (
+            any(best_populated)
+            and not all(best_populated)
+        ):
+            raise ValueError(
+                "Best model fields must be "
+                "provided together"
             )
 
 
@@ -276,6 +297,40 @@ def read_training_manifest(
             "Manifest normalization state is "
             f"missing: {normalization_path}"
         )
+
+    if manifest.evaluation_history_path is not None:
+        evaluation_history = (
+            directory
+            / manifest.evaluation_history_path
+        ).resolve()
+
+        if not evaluation_history.is_file():
+            raise FileNotFoundError(
+                "Manifest evaluation history is "
+                f"missing: {evaluation_history}"
+            )
+
+    if manifest.best_model_path is not None:
+        best_model = (
+            directory
+            / manifest.best_model_path
+        ).resolve()
+        best_normalization = (
+            directory
+            / manifest.best_normalization_path
+        ).resolve()
+
+        if not best_model.is_file():
+            raise FileNotFoundError(
+                "Manifest best model is missing: "
+                f"{best_model}"
+            )
+
+        if not best_normalization.is_file():
+            raise FileNotFoundError(
+                "Manifest best normalization is "
+                f"missing: {best_normalization}"
+            )
 
     if (
         manifest.latest_checkpoint_steps

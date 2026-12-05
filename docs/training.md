@@ -44,3 +44,26 @@ Run:
 The evaluator loads the final model and matching normalization state
 from the manifest. Explicit --trained-model and --normalization-state
 paths remain supported, but cannot be combined with --training-run.
+
+## Periodic evaluation and best model
+
+Training evaluates the deterministic policy on a separate environment.
+The evaluation environment receives synchronized normalization
+statistics without updating the training statistics.
+
+Configure evaluation with:
+
+- `--evaluation-frequency`
+- `--evaluation-episodes`
+- `--evaluation-seed-start`
+
+Evaluation outputs are stored under `evaluation/` in the run directory:
+
+- `evaluation_history.jsonl`
+- `best_model.zip`
+- `best_vecnormalize.pkl`
+
+Best-model selection prioritizes success rate, then lower collision
+rate, shorter final goal distance, greater obstacle clearance, and
+higher mean reward. The training manifest records these evaluation
+artifact paths when periodic evaluation has run.

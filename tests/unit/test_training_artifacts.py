@@ -94,6 +94,24 @@ normalization_path = (
 model_path.touch()
 normalization_path.touch()
 
+evaluation_directory = root / "evaluation"
+evaluation_directory.mkdir()
+evaluation_history = (
+    evaluation_directory
+    / "evaluation_history.jsonl"
+)
+best_model = (
+    evaluation_directory / "best_model.zip"
+)
+best_normalization = (
+    evaluation_directory
+    / "best_vecnormalize.pkl"
+)
+
+evaluation_history.touch()
+best_model.touch()
+best_normalization.touch()
+
 manifest = TrainingManifest(
     seed=100,
     total_timesteps=4096,
@@ -109,6 +127,15 @@ manifest = TrainingManifest(
         "run_vecnormalize_2048_steps.pkl"
     ),
     latest_checkpoint_steps=2048,
+    evaluation_history_path=(
+        "evaluation/evaluation_history.jsonl"
+    ),
+    best_model_path=(
+        "evaluation/best_model.zip"
+    ),
+    best_normalization_path=(
+        "evaluation/best_vecnormalize.pkl"
+    ),
 )
 
 manifest_path = write_training_manifest(
