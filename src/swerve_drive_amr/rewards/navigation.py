@@ -30,6 +30,7 @@ class NavigationReward:
         goal_reward=100.0,
         goal_distance_progress_weight=10.0,
         goal_heading_alignment_weight=0.05,
+        goal_heading_error_weight=0.50,
         goal_alignment_distance=0.70,
     ):
 
@@ -76,6 +77,12 @@ class NavigationReward:
             action_change_weight
         )
 
+        if goal_heading_error_weight < 0.0:
+            raise ValueError(
+                "goal_heading_error_weight must be "
+                "non-negative"
+            )
+
         if goal_alignment_distance <= 0.0:
             raise ValueError(
                 "goal_alignment_distance must be "
@@ -89,6 +96,9 @@ class NavigationReward:
         )
         self.goal_heading_alignment_weight = float(
             goal_heading_alignment_weight
+        )
+        self.goal_heading_error_weight = float(
+            goal_heading_error_weight
         )
         self.goal_alignment_distance = float(
             goal_alignment_distance
@@ -163,7 +173,9 @@ class NavigationReward:
         )
 
         if distance_to_goal is None:
+            goal_proximity = 0.0
             goal_heading_alignment_reward = 0.0
+            goal_heading_error_penalty = 0.0
         else:
             goal_proximity = float(
                 np.clip(
@@ -188,6 +200,11 @@ class NavigationReward:
                 * goal_proximity
                 * goal_heading_alignment_score
             )
+            goal_heading_error_penalty = (
+                self.goal_heading_error_weight
+                * goal_proximity
+                * abs(goal_heading_error)
+            )
 
         goal_bonus = (
             self.goal_reward
@@ -205,6 +222,7 @@ class NavigationReward:
             - self.time_penalty
             + goal_distance_progress_reward
             + goal_heading_alignment_reward
+            - goal_heading_error_penalty
             + goal_bonus
         )
 
@@ -235,6 +253,9 @@ class NavigationReward:
             ),
             "goal_heading_alignment_reward": (
                 goal_heading_alignment_reward
+            ),
+            "goal_heading_error_penalty": (
+                goal_heading_error_penalty
             ),
             "goal_bonus": goal_bonus,
         }

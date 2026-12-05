@@ -142,6 +142,9 @@ def test_path_error_penalty(env):
             + info[
                 "goal_heading_alignment_reward"
             ]
+            - info[
+                "goal_heading_error_penalty"
+            ]
         )
     ) < 0.0001
 
@@ -673,6 +676,10 @@ def test_reward_candidate_defaults(env):
     assert (
         reward_model.goal_distance_progress_weight
         == 10.0
+    )
+    assert (
+        reward_model.goal_heading_error_weight
+        == 0.50
     )
 
     print("Measured reward defaults test passed")
