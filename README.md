@@ -55,7 +55,7 @@ Core validation scripts include:
 
 The PPO training entry point is:
 
-`python -m rl_amr_rl.training.train_swerve_obstacle_curriculum_ppo`
+`python -m swerve_drive_amr.training.train_swerve_obstacle_curriculum_ppo`
 
 Long training must wait until the combined environment uses `mapping_world.xml` with validated sensing and collision handling for every wall and obstacle.
 

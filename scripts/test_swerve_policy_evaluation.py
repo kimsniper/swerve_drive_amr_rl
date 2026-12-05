@@ -24,7 +24,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
 
-from rl_amr_rl.evaluation.evaluate_swerve_policy_baselines import (
+from swerve_drive_amr.evaluation.baselines import (
     create_random_environment,
     create_untrained_policy,
     evaluate_episode,
@@ -50,6 +50,15 @@ random_environment = (
     create_random_environment()
 )
 
+untrained_horizon = int(
+    untrained_environment.envs[0]
+    .unwrapped.max_episode_steps
+)
+random_horizon = int(
+    random_environment.envs[0]
+    .unwrapped.max_episode_steps
+)
+
 untrained_result = evaluate_episode(
     policy_type="untrained",
     seed=100,
@@ -68,12 +77,18 @@ random_result = evaluate_episode(
 untrained_environment.close()
 random_environment.close()
 
-for result in (
-    untrained_result,
-    random_result,
+for result, horizon in (
+    (
+        untrained_result,
+        untrained_horizon,
+    ),
+    (
+        random_result,
+        random_horizon,
+    ),
 ):
     assert result.steps > 0
-    assert result.steps <= 1000
+    assert result.steps <= horizon
     assert np.isfinite(
         result.final_distance_to_goal
     )

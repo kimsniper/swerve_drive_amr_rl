@@ -28,7 +28,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.append(str(PROJECT_ROOT))
 
-from rl_amr_rl.training.train_swerve_obstacle_curriculum_ppo import (
+from swerve_drive_amr.training.train_swerve_obstacle_curriculum_ppo import (
     create_model,
     create_vector_environment,
 )

@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import sys
 from pathlib import Path
 
 from stable_baselines3 import PPO
@@ -21,10 +20,7 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv
 from stable_baselines3.common.vec_env import VecNormalize
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 from swerve_drive_amr.environments.randomized import RandomizedAMRNavigationEnv
 
@@ -41,13 +37,13 @@ def main():
     model_directory = (
         PROJECT_ROOT
         / "models"
-        / "nominal_ppo_randomized"
+        / "nominal_ppo_signed_error"
     )
 
     log_directory = (
         PROJECT_ROOT
         / "logs"
-        / "nominal_ppo_randomized"
+        / "nominal_ppo_signed_error"
     )
 
     checkpoint_directory = (
@@ -89,7 +85,7 @@ def main():
         save_path=str(
             checkpoint_directory
         ),
-        name_prefix="nominal_ppo_randomized",
+        name_prefix="nominal_ppo_signed_error",
         save_replay_buffer=False,
         save_vecnormalize=True,
     )
@@ -122,7 +118,7 @@ def main():
     )
 
     print(
-        "Starting randomized nominal PPO training"
+        "Starting signed-error nominal PPO training"
     )
 
     model.learn(
@@ -134,12 +130,12 @@ def main():
 
     model_path = (
         model_directory
-        / "nominal_ppo_randomized_final"
+        / "nominal_ppo_signed_error_final"
     )
 
     normalization_path = (
         model_directory
-        / "nominal_ppo_randomized_vecnormalize.pkl"
+        / "nominal_ppo_signed_error_vecnormalize.pkl"
     )
 
     model.save(
@@ -151,7 +147,7 @@ def main():
     )
 
     print(
-        "Randomized nominal PPO training complete"
+        "Signed-error nominal PPO training complete"
     )
 
     print(

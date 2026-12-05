@@ -17,7 +17,6 @@ import csv
 from dataclasses import asdict
 from dataclasses import dataclass
 from pathlib import Path
-import sys
 
 import numpy as np
 from stable_baselines3 import PPO
@@ -27,12 +26,9 @@ from stable_baselines3.common.vec_env import (
 )
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
-
-from rl_amr_rl.training.train_swerve_obstacle_curriculum_ppo import (
+from swerve_drive_amr.training.train_swerve_obstacle_curriculum_ppo import (
     create_model,
     create_vector_environment,
     make_environment,
@@ -441,7 +437,8 @@ def parse_arguments():
         type=Path,
         default=(
             PROJECT_ROOT
-            / "rl_amr_evaluation"
+            / "artifacts"
+            / "evaluation"
             / "results"
             / "swerve_policy_baselines"
         ),

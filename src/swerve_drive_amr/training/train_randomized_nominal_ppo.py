@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import sys
 from pathlib import Path
 
 from stable_baselines3 import PPO
@@ -21,18 +20,15 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv
 from stable_baselines3.common.vec_env import VecNormalize
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
-
-from swerve_drive_amr.environments.curriculum import CurriculumAMRNavigationEnv
+from swerve_drive_amr.environments.randomized import RandomizedAMRNavigationEnv
 
 
 def make_environment():
 
     return Monitor(
-        CurriculumAMRNavigationEnv()
+        RandomizedAMRNavigationEnv()
     )
 
 
@@ -41,13 +37,13 @@ def main():
     model_directory = (
         PROJECT_ROOT
         / "models"
-        / "nominal_ppo_single_caster_smooth_curriculum"
+        / "nominal_ppo_randomized"
     )
 
     log_directory = (
         PROJECT_ROOT
         / "logs"
-        / "nominal_ppo_single_caster_smooth_curriculum"
+        / "nominal_ppo_randomized"
     )
 
     checkpoint_directory = (
@@ -89,7 +85,7 @@ def main():
         save_path=str(
             checkpoint_directory
         ),
-        name_prefix="nominal_ppo_single_caster_smooth_curriculum",
+        name_prefix="nominal_ppo_randomized",
         save_replay_buffer=False,
         save_vecnormalize=True,
     )
@@ -97,7 +93,7 @@ def main():
     model = PPO(
         policy="MlpPolicy",
         env=vector_environment,
-        learning_rate=2e-4,
+        learning_rate=3e-4,
         n_steps=2048,
         batch_size=64,
         n_epochs=10,
@@ -122,11 +118,11 @@ def main():
     )
 
     print(
-        "Starting smooth curriculum nominal PPO training"
+        "Starting randomized nominal PPO training"
     )
 
     model.learn(
-        total_timesteps=200000,
+        total_timesteps=100000,
         callback=checkpoint_callback,
         tb_log_name="training",
         reset_num_timesteps=True,
@@ -134,12 +130,12 @@ def main():
 
     model_path = (
         model_directory
-        / "nominal_ppo_single_caster_smooth_curriculum_final"
+        / "nominal_ppo_randomized_final"
     )
 
     normalization_path = (
         model_directory
-        / "nominal_ppo_single_caster_smooth_curriculum_vecnormalize.pkl"
+        / "nominal_ppo_randomized_vecnormalize.pkl"
     )
 
     model.save(
@@ -151,7 +147,7 @@ def main():
     )
 
     print(
-        "Smooth curriculum nominal PPO training complete"
+        "Randomized nominal PPO training complete"
     )
 
     print(

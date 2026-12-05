@@ -14,7 +14,6 @@
 
 import argparse
 from pathlib import Path
-import sys
 
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import (
@@ -27,10 +26,7 @@ from stable_baselines3.common.vec_env import (
 )
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.append(str(PROJECT_ROOT))
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 from swerve_drive_amr.environments.obstacle_curriculum import (
     ObstacleCurriculumAMRNavigationEnv,
