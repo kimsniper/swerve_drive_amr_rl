@@ -28,6 +28,9 @@ from stable_baselines3.common.vec_env import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
+from swerve_drive_amr.controllers import (
+    PathPreviewController,
+)
 from swerve_drive_amr.controllers.base import (
     Controller,
 )
@@ -457,8 +460,9 @@ def write_results(path, results):
 def parse_arguments():
     parser = argparse.ArgumentParser(
         description=(
-            "Evaluate untrained and random "
-            "swerve local-navigation policies."
+            "Evaluate untrained, random, and "
+            "path-preview swerve local-navigation "
+            "policies."
         )
     )
 
@@ -508,9 +512,16 @@ def main():
     random_environment = (
         create_random_environment()
     )
+    path_preview_environment = (
+        create_random_environment()
+    )
+    path_preview_controller = (
+        PathPreviewController()
+    )
 
     untrained_results = []
     random_results = []
+    path_preview_results = []
 
     try:
         for episode_index in range(
@@ -548,6 +559,22 @@ def main():
                 random_result
             )
 
+            path_preview_result = (
+                evaluate_episode(
+                    policy_type="path_preview",
+                    seed=seed,
+                    vector_environment=(
+                        path_preview_environment
+                    ),
+                    controller=(
+                        path_preview_controller
+                    ),
+                )
+            )
+            path_preview_results.append(
+                path_preview_result
+            )
+
             print(
                 f"episode={episode_index + 1:03d} "
                 f"seed={seed} "
@@ -558,12 +585,17 @@ def main():
                 f"random_success="
                 f"{random_result.success} "
                 f"random_collision="
-                f"{random_result.collision}"
+                f"{random_result.collision} "
+                f"path_preview_success="
+                f"{path_preview_result.success} "
+                f"path_preview_collision="
+                f"{path_preview_result.collision}"
             )
 
     finally:
         untrained_environment.close()
         random_environment.close()
+        path_preview_environment.close()
 
     output_directory = (
         arguments.output_directory.resolve()
@@ -579,12 +611,22 @@ def main():
         / "random_policy.csv",
         random_results,
     )
+    write_results(
+        output_directory
+        / "path_preview_controller.csv",
+        path_preview_results,
+    )
 
     untrained_summary = summarize_results(
         untrained_results
     )
     random_summary = summarize_results(
         random_results
+    )
+    path_preview_summary = (
+        summarize_results(
+            path_preview_results
+        )
     )
 
     print("\nUntrained policy summary")
@@ -593,6 +635,12 @@ def main():
 
     print("\nRandom policy summary")
     for key, value in random_summary.items():
+        print(f"{key}={value}")
+
+    print("\nPath-preview controller summary")
+    for key, value in (
+        path_preview_summary.items()
+    ):
         print(f"{key}={value}")
 
     print(
