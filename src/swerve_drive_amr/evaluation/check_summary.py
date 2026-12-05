@@ -227,12 +227,23 @@ def check_summary_values(
             f"Unsupported policy: {policy}"
         )
 
-    if not isinstance(
-        requirements,
-        SummaryRequirements,
+    required_attributes = (
+        "minimum_episodes",
+        "minimum_success_rate",
+        "maximum_collision_rate",
+        "maximum_truncation_rate",
+        "required_scenarios",
+        "scenario_minimum_success_rate",
+        "scenario_maximum_collision_rate",
+        "scenario_maximum_truncation_rate",
+    )
+
+    if any(
+        not hasattr(requirements, name)
+        for name in required_attributes
     ):
         raise TypeError(
-            "requirements must be SummaryRequirements"
+            "requirements must provide summary requirement fields"
         )
 
     if policy not in summary["policies"]:
@@ -386,6 +397,11 @@ def parse_arguments():
         type=Path,
     )
     parser.add_argument(
+        "--requirements",
+        type=Path,
+        default=None,
+    )
+    parser.add_argument(
         "--policy",
         choices=SUPPORTED_POLICIES,
         default="trained",
@@ -442,35 +458,45 @@ def main():
     """Run the evaluation quality-check CLI."""
 
     arguments = parse_arguments()
-    requirements = SummaryRequirements(
-        minimum_episodes=(
-            arguments.minimum_episodes
-        ),
-        minimum_success_rate=(
-            arguments.minimum_success_rate
-        ),
-        maximum_collision_rate=(
-            arguments.maximum_collision_rate
-        ),
-        maximum_truncation_rate=(
-            arguments.maximum_truncation_rate
-        ),
-        required_scenarios=parse_scenarios(
-            arguments.required_scenarios
-        ),
-        scenario_minimum_success_rate=(
-            arguments
-            .scenario_minimum_success_rate
-        ),
-        scenario_maximum_collision_rate=(
-            arguments
-            .scenario_maximum_collision_rate
-        ),
-        scenario_maximum_truncation_rate=(
-            arguments
-            .scenario_maximum_truncation_rate
-        ),
-    )
+
+    if arguments.requirements is not None:
+        from swerve_drive_amr.evaluation.check_requirements import (
+            read_requirements,
+        )
+    if arguments.requirements is not None:
+        requirements = read_requirements(
+            arguments.requirements
+        )
+    else:
+        requirements = SummaryRequirements(
+            minimum_episodes=(
+                arguments.minimum_episodes
+            ),
+            minimum_success_rate=(
+                arguments.minimum_success_rate
+            ),
+            maximum_collision_rate=(
+                arguments.maximum_collision_rate
+            ),
+            maximum_truncation_rate=(
+                arguments.maximum_truncation_rate
+            ),
+            required_scenarios=parse_scenarios(
+                arguments.required_scenarios
+            ),
+            scenario_minimum_success_rate=(
+                arguments
+                .scenario_minimum_success_rate
+            ),
+            scenario_maximum_collision_rate=(
+                arguments
+                .scenario_maximum_collision_rate
+            ),
+            scenario_maximum_truncation_rate=(
+                arguments
+                .scenario_maximum_truncation_rate
+            ),
+        )
     result = check_summary_file(
         summary_path=arguments.summary,
         policy=arguments.policy,
