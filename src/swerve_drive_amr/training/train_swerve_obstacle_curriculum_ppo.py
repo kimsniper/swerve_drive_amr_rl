@@ -100,6 +100,63 @@ def create_model(
     )
 
 
+def load_training_state(
+    model_path,
+    normalization_path,
+    seed,
+    device,
+):
+    """Load model and normalization state for resumed training."""
+
+    model_path = Path(
+        model_path
+    ).resolve()
+    normalization_path = Path(
+        normalization_path
+    ).resolve()
+
+    if not model_path.is_file():
+        raise FileNotFoundError(
+            f"Resume model is missing: {model_path}"
+        )
+
+    if not normalization_path.is_file():
+        raise FileNotFoundError(
+            "Resume normalization state is missing: "
+            f"{normalization_path}"
+        )
+
+    raw_wrapper = create_vector_environment(
+        seed=seed
+    )
+    raw_environment = raw_wrapper.venv
+
+    try:
+        environment = VecNormalize.load(
+            str(normalization_path),
+            raw_environment,
+        )
+    except Exception:
+        raw_wrapper.close()
+        raise
+
+    environment.training = True
+    environment.norm_reward = True
+
+    try:
+        model = PPO.load(
+            str(model_path),
+            env=environment,
+            device=device,
+        )
+    except Exception:
+        environment.close()
+        raw_wrapper.close()
+        raise
+
+    return model, environment, raw_wrapper
+
+
 def parse_arguments():
     parser = argparse.ArgumentParser(
         description=(
@@ -137,6 +194,16 @@ def parse_arguments():
         ),
     )
     parser.add_argument(
+        "--resume-model",
+        type=Path,
+        default=None,
+    )
+    parser.add_argument(
+        "--resume-normalization",
+        type=Path,
+        default=None,
+    )
+    parser.add_argument(
         "--log-directory",
         type=Path,
         default=(
@@ -158,6 +225,26 @@ def validate_arguments(arguments):
     if arguments.checkpoint_frequency <= 0:
         raise ValueError(
             "checkpoint_frequency must be greater than zero"
+        )
+    resume_paths = (
+        arguments.resume_model,
+        arguments.resume_normalization,
+    )
+
+    if (
+        any(
+            value is not None
+            for value in resume_paths
+        )
+        and not all(
+            value is not None
+            for value in resume_paths
+        )
+    ):
+        raise ValueError(
+            "--resume-model and "
+            "--resume-normalization must be "
+            "provided together"
         )
 
 
@@ -188,11 +275,31 @@ def main():
         exist_ok=True,
     )
 
-    vector_environment = (
-        create_vector_environment(
-            seed=arguments.seed
-        )
+    raw_wrapper = None
+    resumed_training = (
+        arguments.resume_model is not None
     )
+
+    if resumed_training:
+        (
+            model,
+            vector_environment,
+            raw_wrapper,
+        ) = load_training_state(
+            model_path=arguments.resume_model,
+            normalization_path=(
+                arguments.resume_normalization
+            ),
+            seed=arguments.seed,
+            device=arguments.device,
+        )
+    else:
+        vector_environment = (
+            create_vector_environment(
+                seed=arguments.seed
+            )
+        )
+        model = None
 
     try:
         observation = vector_environment.reset()
@@ -213,12 +320,13 @@ def main():
                 f"{action_shape}"
             )
 
-        model = create_model(
-            vector_environment=vector_environment,
-            tensorboard_log=log_directory,
-            seed=arguments.seed,
-            device=arguments.device,
-        )
+        if model is None:
+            model = create_model(
+                vector_environment=vector_environment,
+                tensorboard_log=log_directory,
+                seed=arguments.seed,
+                device=arguments.device,
+            )
 
         checkpoint_callback = CheckpointCallback(
             save_freq=(
@@ -256,6 +364,13 @@ def main():
         print(
             f"log_directory={log_directory}"
         )
+        print(
+            f"resumed_training={resumed_training}"
+        )
+        print(
+            f"starting_timesteps="
+            f"{model.num_timesteps}"
+        )
 
         model.learn(
             total_timesteps=(
@@ -263,7 +378,9 @@ def main():
             ),
             callback=checkpoint_callback,
             tb_log_name="training",
-            reset_num_timesteps=True,
+            reset_num_timesteps=(
+                not resumed_training
+            ),
         )
 
         model_path = (
@@ -296,6 +413,9 @@ def main():
 
     finally:
         vector_environment.close()
+
+        if raw_wrapper is not None:
+            raw_wrapper.close()
 
 
 if __name__ == "__main__":
